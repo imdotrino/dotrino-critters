@@ -12,11 +12,11 @@ import { typeMultiplier } from '../critter/types.js';
 import { RANGED_ROLES } from '../critter/roles.js';
 import { ACTIVES, PASSIVES } from '../critter/abilities.js';
 import { BAL, basicDamage } from './balance.js';
-import { normalizeRol, normalizeTargets } from './policies.js';
+import { normalizeActionRole, normalizeTargets } from './policies.js';
 /** @import { TeamMember, Unit, UnitSnap, LogEntry, BattleResult, ActiveAbility, StatKey } from '../types.js' */
 /** @import { Rng } from '../lib/rng.js' */
 /** @typedef {Record<string, string>} Occupancy  'fila,columna' → uid de quien está */
-/** @typedef {'atacante' | 'defensa' | 'soporte'} ActiveRole */
+/** @typedef {'attacker' | 'defender' | 'support'} ActiveRole */
 
 export const COLS = 8, ROWS = 5;
 const ROW_OFFSET = (ROWS - 3) >> 1;   // centra la formación 3×3 verticalmente (filas 1-3 en 5)
@@ -47,7 +47,7 @@ function buildUnits (team, side, terrain) {
       id: m.id, level: lvl, critter, name: critter.name, element: critter.element, role: critter.role, rarity: critter.rarity,
       maxHp: s.HP, hp: s.HP, ATK: s.ATK + (b.atk || 0), DEF: s.DEF + (b.def || 0), SPD: s.SPD,
       range: (ranged ? 2 : 1) + (b.range || 0),
-      rol: normalizeRol(m.rol || m.policy, critter.role),   // secuencia fija del rol de acción elegido
+      actionRoles: normalizeActionRole(m.actionRole || m.policy, critter.role),   // secuencia fija del rol de acción elegido
       targets: normalizeTargets(m.target, critter.role),   // adjetivo de objetivo → listas por rol
       flanks: !!critter.flanks,
       terrainFav: !!terrain && String(critter.element).split('+').includes(terrain),   // el terreno favorece su(s) elemento(s)
@@ -160,9 +160,9 @@ function basicAttack (u, target, occ, rng, log) {
  */
 function candidatesFor (crit, enemies) {
   const alive = enemies.filter(e => e.alive);
-  if (crit === 'soporte') return alive.filter(e => e.role === 'soporte');
-  if (crit === 'rango') return alive.filter(e => e.range > 1);
-  return alive;   // debil / fuerte / cercano
+  if (crit === 'support') return alive.filter(e => e.role === 'support');
+  if (crit === 'ranged') return alive.filter(e => e.range > 1);
+  return alive;   // weakest / strongest / nearest
 }
 /**
  * @param {string | undefined} crit
@@ -170,9 +170,9 @@ function candidatesFor (crit, enemies) {
  * @param {Unit} e
  */
 function critScore (crit, u, e) {   // menor = mejor; desempate determinista por uid (arriba)
-  if (crit === 'debil') return e.hp * 1000 + cheb(u, e);
-  if (crit === 'fuerte') return -(e.maxHp + e.ATK * 5) * 1000 + cheb(u, e);
-  return cheb(u, e) * 1000 + e.hp;   // soporte / rango / cercano: el más cercano (luego el más débil)
+  if (crit === 'weakest') return e.hp * 1000 + cheb(u, e);
+  if (crit === 'strongest') return -(e.maxHp + e.ATK * 5) * 1000 + cheb(u, e);
+  return cheb(u, e) * 1000 + e.hp;   // support / ranged / nearest: el más cercano (luego el más débil)
 }
 /**
  * @param {Unit} u
@@ -200,7 +200,7 @@ function pickBy (u, enemies, crit) {
 function chooseTarget (u, enemies) {
   const list = Array.isArray(u.target) ? u.target : [u.target];
   for (const crit of list) { const t = pickBy(u, enemies, crit); if (t) return t; }
-  return pickBy(u, enemies, 'cercano');
+  return pickBy(u, enemies, 'nearest');
 }
 /**
  * @param {Unit} u
@@ -214,23 +214,23 @@ function farthest (u, enemies) {
   return b;
 }
 // El SOPORTE elige a quién AYUDAR según su prioridad sobre ALIADOS (no enemigos):
-// herido (menor %vida) · vida (menos vida) · frente (más adelantado) · mismo.
+// wounded (menor %vida) · lowestHp (menos vida) · frontline (más adelantado) · self.
 /**
  * @param {Unit} u
  * @param {Unit[]} allies
  * @returns {Unit | null}
  */
 function chooseAlly (u, allies) {
-  const list = (u.targets && u.targets.soporte) || ['herido'];
+  const list = (u.targets && u.targets.support) || ['wounded'];
   const alive = allies.filter(a => a.alive);
   if (!alive.length) return null;
   for (const crit of list) {
-    if (crit === 'mismo') { if (u.alive) return u; continue; }
+    if (crit === 'self') { if (u.alive) return u; continue; }
     /** @type {Unit | null} */
     let b = null;
     let bs = Infinity;
     for (const a of alive) {
-      const s = crit === 'vida' ? a.hp : crit === 'frente' ? (u.side === 0 ? -a.col : a.col) : (a.hp / a.maxHp);
+      const s = crit === 'lowestHp' ? a.hp : crit === 'frontline' ? (u.side === 0 ? -a.col : a.col) : (a.hp / a.maxHp);
       if (b == null || s < bs || (s === bs && a.uid < b.uid)) { bs = s; b = a; }
     }
     if (b) return b;
@@ -327,9 +327,9 @@ function castActive (u, ab, enemies, allies, rng, log) {
 }
 
 // Rol ACTIVO este turno: el primer rol de la prioridad cuya condición se cumple.
-//  - soporte: tiene cura, hay aliado herido y NO lo están atacando (adyacente).
-//  - defensa: lo atacan (enemigo adyacente) o está herido (<40% vida).
-//  - atacante: siempre (fallback).
+//  - support: tiene cura, hay aliado herido y NO lo están atacando (adyacente).
+//  - defender: lo atacan (enemigo adyacente) o está herido (<40% vida).
+//  - attacker: siempre (fallback).
 /**
  * @param {Unit} u
  * @param {Unit[]} enemies
@@ -337,18 +337,18 @@ function castActive (u, ab, enemies, allies, rng, log) {
  * @returns {ActiveRole}
  */
 function activeRole (u, enemies, allies) {
-  const rol = (u.rol && u.rol.length) ? u.rol : ['atacante'];
+  const roles = (u.actionRoles && u.actionRoles.length) ? u.actionRoles : ['attacker'];
   const ab = ACTIVES[u.active];
   const canHeal = !!(ab && ab.type === 'heal');
   const woundedAlly = canHeal && allies.some(a => a.alive && a.hp < a.maxHp);
   const enemyAdjacent = enemies.some(e => e.alive && cheb(u, e) <= 1);
   const lowHp = u.hp / u.maxHp < 0.4;
-  for (const r of rol) {
-    if (r === 'soporte') { if (canHeal && woundedAlly && !enemyAdjacent) return 'soporte'; }
-    else if (r === 'defensa') { if (enemyAdjacent || lowHp) return 'defensa'; }
-    else return 'atacante';
+  for (const r of roles) {
+    if (r === 'support') { if (canHeal && woundedAlly && !enemyAdjacent) return 'support'; }
+    else if (r === 'defender') { if (enemyAdjacent || lowHp) return 'defender'; }
+    else return 'attacker';
   }
-  return 'atacante';
+  return 'attacker';
 }
 
 /**
@@ -368,10 +368,10 @@ function takeTurn (u, enemies, allies, occ, rng, log, force) {
 
   const ab = ACTIVES[u.active];
   const role = activeRole(u, enemies, allies);
-  u.target = u.targets[role] || u.targets.atacante;   // usa la prioridad de objetivo del rol activo
+  u.target = u.targets[role] || u.targets.attacker;   // usa la prioridad de objetivo del rol activo
 
   // SOPORTE: cura al equipo sin rushear; bajo `force` cae al modo normal (anti-estancamiento).
-  if (role === 'soporte' && !force) {
+  if (role === 'support' && !force) {
     if (u.energy >= ab.cost) { castActive(u, ab, enemies, allies, rng, log); u.energy = 0; return; }
     u.energy = Math.min(ab.cost, u.energy + 10);   // carga apoyo y aguanta
     return;
@@ -383,7 +383,7 @@ function takeTurn (u, enemies, allies, occ, rng, log, force) {
   if (u.energy >= ab.cost && (AOE.has(ab.scope) || inRange)) { castActive(u, ab, enemies, allies, rng, log); u.energy = 0; return; }
   if (inRange) { basicAttack(u, target, occ, rng, log); u.energy = Math.min(ab.cost, u.energy + BAL.energyPerAction); return; }
   // DEFENSA: aguanta su posición, SALVO que `force` rompa el estancamiento.
-  if (role === 'defensa' && !force) { u.energy = Math.min(ab.cost, u.energy + 8); return; }
+  if (role === 'defender' && !force) { u.energy = Math.min(ab.cost, u.energy + 8); return; }
   // ATACANTE (o force): avanzar UN casillero (consume el ciclo).
   const goal = approachCell(u, target, u.range, occ);
   if (stepToward(u, goal, occ, log)) u.energy = Math.min(ab.cost, u.energy + 6);

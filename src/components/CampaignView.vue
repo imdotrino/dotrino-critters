@@ -164,8 +164,8 @@ const terrainGroups = computed(() => {
 </script>
 
 <template>
-  <p class="view-title">{{ t('campana') }}</p>
-  <p class="hint" v-if="teamCount() === 0">{{ t('equipoVacio') }}</p>
+  <p class="view-title">{{ t('campaign') }}</p>
+  <p class="hint" v-if="teamCount() === 0">{{ t('teamEmpty') }}</p>
   <div class="webwrap" data-testid="campaign-map">
     <svg ref="svgEl" :viewBox="viewBox" class="web" preserveAspectRatio="xMidYMid meet"
          @wheel.prevent="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp">
@@ -189,7 +189,7 @@ const terrainGroups = computed(() => {
       <button @click="setZoom(zoom * 1.25)" title="acercar">＋</button>
       <button @click="setZoom(zoom / 1.25)" title="alejar">－</button>
       <button @click="recenter" title="centrar">⊙</button>
-      <button v-if="game.lastNode && nmap[game.lastNode]" @click="goLast" :title="t('ultimoEnf')">⚑</button>
+      <button v-if="game.lastNode && nmap[game.lastNode]" @click="goLast" :title="t('lastBattle')">⚑</button>
     </div>
   </div>
   <p class="hint web-hint">{{ t('webHint') }}</p>

@@ -127,7 +127,7 @@ function applyEv (ev, silent) {
   } else if (ev.t === 'buff') {
     if (!silent && Array.isArray(ev.targets)) for (const tid of ev.targets) addFloater(tid, '+' + (ev.stat || 'BUFF'), 'fl-buff');
   } else if (ev.t === 'stun') {
-    if (!silent) addFloater(ev.target, t('aturdido'), 'fl-stun');
+    if (!silent) addFloater(ev.target, t('stunned'), 'fl-stun');
   } else if (ev.t === 'faint') {
     if (u) { u.hp = 0; u.dead = true; u.cy = 0; if (!silent) sfx.faint(); }
   }
@@ -198,8 +198,8 @@ const summary = computed(() => {
 <template>
   <div class="battle">
     <dotrino-back class="battle-back" style="--cc-back-size:32px;color:var(--text)"></dotrino-back>
-    <h2>{{ t('campana') }} · {{ payload.boss ? 'BOSS ★' : (t('nivel') + ' ' + payload.level) }}</h2>
-    <div v-if="terrainInfo" class="bterrain" :style="{ color: terrainInfo.color }">🌍 {{ loc(terrainInfo) }} · {{ t('favorece') }}</div>
+    <h2>{{ t('campaign') }} · {{ payload.boss ? 'BOSS ★' : (t('level') + ' ' + payload.level) }}</h2>
+    <div v-if="terrainInfo" class="bterrain" :style="{ color: terrainInfo.color }">🌍 {{ loc(terrainInfo) }} · {{ t('boostsElement') }}</div>
     <div class="arena" @click="onArena" data-testid="battle-arena">
       <div class="field" :style="terrainInfo ? { '--terr': terrainInfo.color } : {}">
         <div class="zone you"></div><div class="zone foe"></div>
@@ -218,7 +218,7 @@ const summary = computed(() => {
           </div>
         </div>
       </div>
-      <div class="field-tags"><span>◀ {{ t('tuEquipo') }}</span><span>{{ t('rival') }} ▶</span></div>
+      <div class="field-tags"><span>◀ {{ t('yourTeam') }}</span><span>{{ t('enemy') }} ▶</span></div>
     </div>
 
     <div class="blog" v-if="!finished" data-testid="battle-speed">
@@ -230,7 +230,7 @@ const summary = computed(() => {
 
   <div class="result-modal" v-if="finished && !modalHidden">
     <div class="result-card" :class="outcome">
-      <div class="rc-title" :class="outcome">{{ outcome === 'win' ? t('victoria') : (outcome === 'lose' ? t('derrota') : t('empate')) }}</div>
+      <div class="rc-title" :class="outcome">{{ outcome === 'win' ? t('victory') : (outcome === 'lose' ? t('defeat') : t('draw')) }}</div>
       <div v-if="payload.win" class="rc-stars">
         <span class="rstar on">★</span>
         <span class="rstar" :class="{ on: payload.starInfo && payload.starInfo.fast }">★</span>
@@ -244,36 +244,36 @@ const summary = computed(() => {
       <div class="rc-rewards" v-if="payload.win">
         <span v-if="payload.reward" class="rc-chip coin">+🪙 {{ payload.reward.coins }}</span>
         <span v-if="payload.reward && payload.reward.frags" class="rc-chip frag">+🔹 {{ payload.reward.frags }}</span>
-        <span v-if="payload.starBonus" class="rc-chip star">★ +🪙 {{ payload.starBonus }} · {{ t('nuevoRecord') }}</span>
+        <span v-if="payload.starBonus" class="rc-chip star">★ +🪙 {{ payload.starBonus }} · {{ t('newRecord') }}</span>
         <span v-if="payload.captured" class="rc-chip cap">✨ {{ critterById(payload.captured.id).name }}</span>
       </div>
 
       <div class="rtable" v-if="summary">
         <div class="rt-head">
-          <span class="rt-name">{{ t('tuEquipo') }}</span>
-          <span>❤ {{ t('lblVida') }}</span>
-          <span>⚔ {{ t('lblDanio') }}</span>
-          <span>🛡 {{ t('lblRecib') }}</span>
+          <span class="rt-name">{{ t('yourTeam') }}</span>
+          <span>❤ {{ t('lblHp') }}</span>
+          <span>⚔ {{ t('lblDamage') }}</span>
+          <span>🛡 {{ t('lblTaken') }}</span>
         </div>
         <div class="rt-row" v-for="(m, i) in summary.mine" :key="i" :class="{ dead: m.dead }">
-          <span class="rt-name">{{ m.name }}<small v-if="m.xp" class="rt-xp">+{{ m.xp.gained }} XP{{ m.xp.up ? ' · ⬆ ' + t('nv') + m.xp.level : '' }}</small><small v-if="m.xp" class="rt-xp dim">{{ Math.max(0, m.xp.need - m.xp.xp) }} → {{ t('nv') }}{{ m.xp.level + 1 }}</small></span>
+          <span class="rt-name">{{ m.name }}<small v-if="m.xp" class="rt-xp">+{{ m.xp.gained }} XP{{ m.xp.up ? ' · ⬆ ' + t('lv') + m.xp.level : '' }}</small><small v-if="m.xp" class="rt-xp dim">{{ Math.max(0, m.xp.need - m.xp.xp) }} → {{ t('lv') }}{{ m.xp.level + 1 }}</small></span>
           <span class="rt-hp">{{ m.hp }}/{{ m.maxHp }}</span>
           <span class="rt-d">{{ m.dealt }}</span>
           <span class="rt-t">{{ m.taken }}</span>
         </div>
-        <div class="rt-total">🛡 {{ t('dRecibido') }}: <b>{{ summary.totalTaken }}</b></div>
+        <div class="rt-total">🛡 {{ t('damageTaken') }}: <b>{{ summary.totalTaken }}</b></div>
       </div>
 
       <div class="rc-btns">
-        <button class="btn" @click="emit('next', payload.node)" data-testid="refight-btn">⚔ {{ t('pelearDeNuevo') }}</button>
-        <button class="btn sec" @click="start" data-testid="replay-btn">↻ {{ t('repetir') }}</button>
-        <button class="btn sec" @click="modalHidden = true" data-testid="view-field-btn">👁 {{ t('verCampo') }}</button>
-        <button class="btn sec" @click="emit('close')" data-testid="to-map-btn">{{ t('alMapa') }}</button>
+        <button class="btn" @click="emit('next', payload.node)" data-testid="refight-btn">⚔ {{ t('fightAgain') }}</button>
+        <button class="btn sec" @click="start" data-testid="replay-btn">↻ {{ t('replay') }}</button>
+        <button class="btn sec" @click="modalHidden = true" data-testid="view-field-btn">👁 {{ t('viewField') }}</button>
+        <button class="btn sec" @click="emit('close')" data-testid="to-map-btn">{{ t('toMap') }}</button>
       </div>
     </div>
   </div>
 
-  <button v-if="finished && modalHidden" class="show-modal" @click="modalHidden = false">{{ t('resumen') }} ▸</button>
+  <button v-if="finished && modalHidden" class="show-modal" @click="modalHidden = false">{{ t('summary') }} ▸</button>
 </template>
 
 <style scoped>

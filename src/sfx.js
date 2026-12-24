@@ -21,11 +21,14 @@ function ctx () {
   return actx;
 }
 
+/** @returns {boolean} */
 export function isMuted () { return muted; }
-/** @param {boolean} m */
+/** @param {boolean} m @returns {void} */
 export function setMuted (m) { muted = !!m; try { localStorage.setItem(LS, muted ? '0' : '1'); } catch {} }
+/** @returns {boolean} si quedó en silencio */
 export function toggleMuted () { setMuted(!muted); return muted; }
 // Desbloquea el audio en el primer gesto del usuario (políticas de autoplay).
+/** @returns {void} */
 export function initAudio () { const r = () => { try { ctx(); } catch {} window.removeEventListener('pointerdown', r); }; window.addEventListener('pointerdown', r, { once: true }); }
 
 /** @param {number} a @param {number} b */
@@ -68,7 +71,7 @@ function noise ({ dur = 0.1, gain = 0.3, type = 'highpass', freq = 1200, q = 0.8
 
 // ---- SFX del juego ----
 let _lastHit = 0;
-/** @param {boolean} [crit] */
+/** @param {boolean} [crit] @returns {void} */
 export function hit (crit) {
   if (muted) return;
   const now = (actx ? actx.currentTime : 0);
@@ -80,11 +83,17 @@ export function hit (crit) {
     if (crit) { tone({ freq: 1100, to: 2200, dur: 0.1, type: 'sawtooth', gain: 0.13 }); noise({ dur: 0.05, gain: 0.16, type: 'highpass', freq: 4000 }); }
   } catch {}
 }
+/** @returns {void} */
 export function faint () { if (muted) return; try { tone({ freq: 300, to: 60, dur: 0.42, type: 'sawtooth', gain: 0.22 }); noise({ dur: 0.3, gain: 0.12, type: 'lowpass', freq: 700, to: 200 }); } catch {} }
+/** @returns {void} */
 export function heal () { if (muted) return; try { tone({ freq: 520, to: 760, dur: 0.18, type: 'sine', gain: 0.16 }); tone({ freq: 780, dur: 0.2, type: 'sine', gain: 0.1, delay: 0.06 }); } catch {} }
+/** @returns {void} */
 export function active () { if (muted) return; try { noise({ dur: 0.22, gain: 0.18, type: 'bandpass', freq: 600, to: 3000, q: 0.6 }); tone({ freq: 220, to: 660, dur: 0.18, type: 'sawtooth', gain: 0.14 }); } catch {} }
+/** @returns {void} */
 export function summon () { if (muted) return; try { [523, 659, 880].forEach((f, i) => tone({ freq: f, dur: 0.16, type: 'triangle', gain: 0.18, delay: i * 0.08 })); tone({ freq: 1320, dur: 0.25, type: 'sine', gain: 0.12, delay: 0.24 }); } catch {} }
+/** @returns {void} */
 export function capture () { if (muted) return; try { tone({ freq: 660, dur: 0.12, type: 'triangle', gain: 0.18 }); tone({ freq: 990, dur: 0.2, type: 'triangle', gain: 0.16, delay: 0.1 }); } catch {} }
+/** @returns {void} */
 export function victory () {
   if (muted) return;
   try {
@@ -92,6 +101,7 @@ export function victory () {
     [1046, 1318, 1568].forEach(f => tone({ freq: f, dur: 0.55, type: 'sine', gain: 0.11, delay: 0.40 }));   // acorde final brillante
   } catch {}
 }
+/** @returns {void} */
 export function defeat () {
   if (muted) return;
   try {
@@ -99,4 +109,5 @@ export function defeat () {
     tone({ freq: 131, to: 98, dur: 0.9, type: 'sine', gain: 0.14, delay: 0.62 });   // bajo grave que cae
   } catch {}
 }
+/** @returns {void} */
 export function tap () { if (muted) return; try { tone({ freq: 320, dur: 0.05, type: 'square', gain: 0.08 }); } catch {} }

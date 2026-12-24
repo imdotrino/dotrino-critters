@@ -28,10 +28,10 @@ const onLineup = (e) => setActiveLineup(/** @type {HTMLSelectElement} */ (e.targ
 <template>
   <div class="enc-modal" @click.self="emit('close')">
     <div class="enc-card" v-if="node">
-      <div class="enc-title" :class="{ boss: node.boss }">{{ node.boss ? 'BOSS ★' : (t('nivel') + ' ' + node.diff) }}</div>
+      <div class="enc-title" :class="{ boss: node.boss }">{{ node.boss ? 'BOSS ★' : (t('level') + ' ' + node.diff) }}</div>
       <div v-if="terrainEl" class="enc-terrain">
-        🌍 {{ t('terreno') }}: <b :style="{ color: terrainEl.color }">{{ loc(terrainEl) }}</b>
-        <span class="muted"> · {{ t('favorece') }}</span>
+        🌍 {{ t('terrain') }}: <b :style="{ color: terrainEl.color }">{{ loc(terrainEl) }}</b>
+        <span class="muted"> · {{ t('boostsElement') }}</span>
       </div>
 
       <div class="enc-stars">
@@ -39,32 +39,32 @@ const onLineup = (e) => setActiveLineup(/** @type {HTMLSelectElement} */ (e.targ
         <div class="es-obj">1★ {{ t('star1') }} · 2★ {{ t('star2obj').replace('{n}', String(cycLimit)) }} · 3★ {{ t('star3') }}</div>
       </div>
 
-      <div class="enc-sub">{{ t('enemigos') }}</div>
+      <div class="enc-sub">{{ t('enemies') }}</div>
       <div v-if="revealed" class="enc-enemies">
         <CritterCard v-for="(e, i) in enemies" :key="i" :instance="e" :size="74" />
       </div>
       <div v-else class="enc-hidden">
         <div class="enc-q">?</div>
-        <p class="hint">{{ t('bossOculto') }}</p>
+        <p class="hint">{{ t('bossHidden') }}</p>
       </div>
 
       <div class="enc-lineup" data-testid="enc-lineup">
-        <span class="enc-sub2">{{ t('tuAlineacion') }}</span>
+        <span class="enc-sub2">{{ t('yourLineup') }}</span>
         <select class="lu-select" :value="game.activeLineup" @change="onLineup">
           <option v-for="l in game.lineups" :key="l.id" :value="l.id">{{ l.name }} ({{ l.team.filter(Boolean).length }}/{{ TEAM_MAX }})</option>
         </select>
       </div>
 
       <div class="enc-speed" data-testid="enc-speed">
-        <span class="enc-sub2">{{ t('velocidad') }}</span>
+        <span class="enc-sub2">{{ t('speed') }}</span>
         <span class="speedbar">
           <button v-for="s in SPEEDS" :key="s" class="spd-btn" :class="{ on: speed === s }" @click="setSpeed(s)">{{ s }}×</button>
         </span>
       </div>
 
       <div class="row-btns">
-        <button class="btn sec" @click="emit('close')" data-testid="enc-cancel">{{ t('cancelar') }}</button>
-        <button class="btn" @click="emit('fight')" data-testid="fight-btn">⚔ {{ t('pelear') }}</button>
+        <button class="btn sec" @click="emit('close')" data-testid="enc-cancel">{{ t('cancel') }}</button>
+        <button class="btn" @click="emit('fight')" data-testid="fight-btn">⚔ {{ t('fight') }}</button>
       </div>
     </div>
   </div>

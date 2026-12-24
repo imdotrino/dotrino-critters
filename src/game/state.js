@@ -4,6 +4,7 @@
 import { reactive } from 'vue';
 import { loadDoc, saveDoc, clearSave, SAVE_THREAD } from '../store.js';
 import { makeCritter } from '../critter/forge.js';
+import { migrateInstance } from '../critter/legacy.js';
 /** @import { Instance, Lineup, Critter } from '../types.js' */
 
 /**
@@ -51,6 +52,7 @@ export function campaignSeed () {
   return game.seed;
 }
 
+/** Estrellas totales: las de la campaña más las ganadas por compartir. @returns {number} */
 export const totalStars = () => Object.values(game.stars || {}).reduce((a, b) => a + (b || 0), 0) + (game.bonusStars || 0);
 
 // ---- cache de criaturas (id → descriptor) ----
@@ -75,6 +77,7 @@ export function displayName (inst, critter) {
 /** @param {string | null | undefined} uid */
 export function critterOf (uid) { const i = instanceByUid(uid); return i ? critterById(i.id) : null; }
 
+/** Un identificador nuevo para una instancia o una alineación. @returns {string} */
 export function newUid () { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
 // ---- persistencia ----
@@ -82,15 +85,35 @@ export function newUid () { return 'i' + Date.now().toString(36) + Math.random()
 function snapshot () { return { collection: game.collection, wallet: game.wallet, lineups: game.lineups, activeLineup: game.activeLineup, starterOptions: game.starterOptions, seed: game.seed, cleared: game.cleared, stars: game.stars, bonusStars: game.bonusStars, lastNode: game.lastNode, summons: game.summons }; }
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let _t;
+/** Guarda la partida: al momento en el aparato y, agrupada, en el almacén. @returns {void} */
 export function persist () {
   try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot())); } catch {}
   clearTimeout(_t); _t = setTimeout(() => { saveDoc(SAVE_THREAD, snapshot()).catch(() => {}); }, 300);
 }
 /** @param {unknown[] | null | undefined} t @returns {(string | null)[]} */
 const normTeam = (t) => { const a = Array(9).fill(null); (t || []).slice(0, 9).forEach((v, i) => a[i] = v || null); return a; };
+// La migración (critter/legacy.js) reescribe la partida al cargarla. Antes se guarda en el aparato una
+// copia tal cual estaba, para poder deshacerla. Se quita con ella, el 2027-12-23.
+export const PRE_MIGRATION_KEY = 'critters.save.before-2026-12-23';
+/** @param {Save} d  lo guardado, sin migrar @param {Instance[]} migrated */
+function keepPreMigration (d, migrated) {
+  const before = d.collection || [];
+  if (JSON.stringify(before) === JSON.stringify(migrated)) return;   // nada que deshacer
+  try {
+    /** @type {Save | null} */
+    const kept = JSON.parse(localStorage.getItem(PRE_MIGRATION_KEY) || 'null');
+    // Puede cargar dos veces (la del aparato y la del almacén): queda la de más criaturas, como en `loadGame`.
+    if ((kept?.collection?.length ?? -1) < before.length) localStorage.setItem(PRE_MIGRATION_KEY, JSON.stringify(d));
+  } catch (e) { console.error('[critters] could not keep a copy of the save before migrating it', e); }
+}
+
 /** @param {Save} d */
 function apply (d) {
-  if (Array.isArray(d.collection)) game.collection = d.collection;
+  if (Array.isArray(d.collection)) {
+    const migrated = d.collection.map(migrateInstance);
+    keepPreMigration(d, migrated);
+    game.collection = migrated;
+  }
   if (d.wallet) game.wallet = { coins: d.wallet.coins || 0, frags: d.wallet.frags || 0 };
   if (Array.isArray(d.lineups) && d.lineups.length) {
     game.lineups = d.lineups.map(l => ({ id: l.id || newUid(), name: l.name || 'Alineación', team: normTeam(l.team) }));
@@ -108,7 +131,7 @@ function apply (d) {
   if (d.lastNode) game.lastNode = d.lastNode;
 }
 
-/** Garantiza al menos una alineación y deja game.team apuntando a la activa. */
+/** Garantiza al menos una alineación y deja game.team apuntando a la activa. @returns {void} */
 export function ensureLineups () {
   if (!Array.isArray(game.lineups) || !game.lineups.length) { game.lineups = [{ id: newUid(), name: 'Alineación 1', team: Array(9).fill(null) }]; }
   if (!game.lineups.find(l => l.id === game.activeLineup)) game.activeLineup = game.lineups[0].id;
@@ -116,6 +139,7 @@ export function ensureLineups () {
   game.team = /** @type {Lineup} */ (game.lineups.find(l => l.id === game.activeLineup)).team;
 }
 
+/** Carga la partida: primero la del aparato y después, si trae más progreso, la del almacén. @returns {Promise<void>} */
 export async function loadGame () {
   // 1) Local primero (sincrónico): la UI arranca sin esperar la red del store.
   try { const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (d) apply(d); } catch {}
@@ -138,6 +162,7 @@ export async function loadGame () {
 // claves con prefijo "critters." (deja intacta la preferencia compartida de idioma
 // "dotrino.lang"); en el store compartido solo borra el hilo `critters.save` (un
 // removeThread puntual, nunca un clear global).
+/** @returns {Promise<void>} */
 export async function resetGame () {
   try { Object.keys(localStorage).filter(k => k.startsWith('critters.')).forEach(k => localStorage.removeItem(k)); } catch {}
   try { await clearSave(); } catch {}

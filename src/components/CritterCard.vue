@@ -29,15 +29,15 @@ const w = (k) => Math.max(6, Math.min(100, Math.round(100 * st.value[k] / CAP[k]
 
 <template>
   <div class="card" :style="{ '--el': el.color, '--el2': el.color2, '--rar': rar.color }">
-    <span class="lv">{{ t('nv') }}{{ instance.level || 1 }}</span>
+    <span class="lv">{{ t('lv') }}{{ instance.level || 1 }}</span>
     <span class="rar-dot" :style="{ background: rar.color, boxShadow: '0 0 9px ' + rar.color }"></span>
-    <span class="pts" v-if="free > 0" :title="t('puntos')">✦{{ free }}</span>
+    <span class="pts" v-if="free > 0" :title="t('points')">✦{{ free }}</span>
     <div class="portrait"><div class="aura"></div><div class="cs" v-html="svg"></div></div>
     <div class="nm">{{ displayName(instance, critter) }}</div>
     <div class="chips">
       <span class="chip el">{{ loc(el) }}</span>
       <span class="chip">{{ loc(role) }}</span>
-      <span class="chip">{{ critter.flanks ? t('flanquea') : t('frontal') }}</span>
+      <span class="chip">{{ critter.flanks ? t('flanker') : t('frontline') }}</span>
     </div>
     <div class="stats" v-if="stats">
       <div class="s hp"><span class="k">{{ t('statHP') }}</span><span class="bar"><i :style="{ width: w('HP') }"></i></span><span class="v">{{ st.HP }}</span></div>

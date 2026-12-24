@@ -64,8 +64,8 @@
  * @property {number} xp
  * @property {string} [nick]
  * @property {Alloc} [alloc]
- * @property {string} [rol]  rol de acción (atacante/defensa/soporte)
- * @property {string} [target]  adjetivo de objetivo (rematador/…)
+ * @property {string} [actionRole]  rol de acción (attacker/defender/support)
+ * @property {string} [target]  adjetivo de objetivo (finisher/…)
  * @property {string} [policy]  (legacy) política de movimiento
  *
  * @typedef {Pick<Instance, 'id'> & Partial<Pick<Instance, 'level' | 'alloc' | 'nick'>>} CardInstance  lo que hace falta para pintar una araña (también una enemiga)
@@ -80,13 +80,13 @@
  * @property {string} id
  * @property {number} [level]
  * @property {number} [slot]
- * @property {unknown} [rol]
+ * @property {unknown} [actionRole]
  * @property {unknown} [policy]
  * @property {unknown} [target]
  * @property {Alloc} [alloc]
  * @property {{ range?: number, atk?: number, def?: number }} [bonus]  equipo en patas
  *
- * @typedef {{ atacante: string[], defensa: string[], soporte: string[] }} Targets
+ * @typedef {{ attacker: string[], defender: string[], support: string[] }} Targets
  *
  * @typedef {object} Buff
  * @property {StatKey} stat
@@ -112,7 +112,7 @@
  * @property {number} DEF
  * @property {number} SPD
  * @property {number} range
- * @property {string[]} rol
+ * @property {string[]} actionRoles
  * @property {Targets} targets
  * @property {string[] | undefined} [target]  la prioridad del rol activo este turno
  * @property {boolean} flanks

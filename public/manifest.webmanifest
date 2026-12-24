@@ -1,7 +1,7 @@
 {
   "name": "Critters",
   "short_name": "Critters",
-  "description": "Monstruos coleccionables con arena de batalla automática (determinista, posicional 3×3). Procedural infinito, sin conexión.",
+  "description": "Colecciona criaturas siempre nuevas, arma tu equipo y gana con estrategia: las batallas se juegan solas y funciona sin conexión.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

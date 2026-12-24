@@ -1,18 +1,19 @@
 // Tipos elementales (rueda RPS) con ventaja/desventaja. Cada elemento le gana al
 // SIGUIENTE en el anillo (×1.25) y pierde contra el ANTERIOR (×0.8); el resto ×1.
-// Empezamos con 3 elementos base (fuego>agua>planta>fuego) para acotar las
+// Empezamos con 3 elementos base (fire>water>plant>fire) para acotar las
 // combinaciones de SUBELEMENTOS de la fusión; ELEMENT_INFO mantiene los 6 por si
 // se reactivan. typeMultiplier es agnóstico al tamaño del anillo.
-export const ELEMENTS = ['fuego', 'agua', 'planta'];
+export const ELEMENTS = ['fire', 'water', 'plant'];
 
-/** @type {Record<string, { es: string, en: string, color: string, color2: string }>} */
+/** @typedef {{ es: string, en: string, color: string, color2: string }} ElementInfo */
+/** @type {Record<string, ElementInfo>} */
 export const ELEMENT_INFO = {
-  fuego:  { es: 'Fuego',  en: 'Fire',      color: '#f97316', color2: '#7c2d12' },
-  agua:   { es: 'Agua',   en: 'Water',     color: '#38bdf8', color2: '#075985' },
-  planta: { es: 'Planta', en: 'Grass',     color: '#22c55e', color2: '#14532d' },
-  rayo:   { es: 'Rayo',   en: 'Lightning', color: '#facc15', color2: '#854d0e' },
-  hielo:  { es: 'Hielo',  en: 'Ice',       color: '#67e8f9', color2: '#0e7490' },
-  sombra: { es: 'Sombra', en: 'Shadow',    color: '#a78bfa', color2: '#4c1d95' },
+  fire:  { es: 'Fuego',  en: 'Fire',      color: '#f97316', color2: '#7c2d12' },
+  water:   { es: 'Agua',   en: 'Water',     color: '#38bdf8', color2: '#075985' },
+  plant: { es: 'Planta', en: 'Grass',     color: '#22c55e', color2: '#14532d' },
+  lightning:   { es: 'Rayo',   en: 'Lightning', color: '#facc15', color2: '#854d0e' },
+  ice:  { es: 'Hielo',  en: 'Ice',       color: '#67e8f9', color2: '#0e7490' },
+  shadow: { es: 'Sombra', en: 'Shadow',    color: '#a78bfa', color2: '#4c1d95' },
 };
 
 export const ADV = 1.10;   // multiplicador con ventaja de tipo (suavizado: ventaja = edge, no auto-win)
@@ -22,15 +23,15 @@ export const DIS = 0.93;   // multiplicador con desventaja
 // INGREDIENTES POR NIVELES (sistema de mezcla por FUSIÓN)
 // ===========================================================================================
 // El "elemento" de una araña es un CONJUNTO DE INGREDIENTES, cada uno con un NIVEL:
-//   nivel 1 = base       (1 elemento base)        ej. fuego
-//   nivel 2 = sub        (par de 2 bases)          ej. FUEGO2 = fuego+fuego, Vapor = fuego+agua
+//   nivel 1 = base       (1 elemento base)        ej. fire
+//   nivel 2 = sub        (par de 2 bases)          ej. FUEGO2 = fire+fire, Vapor = fire+water
 //   nivel 3 = sub-sub    (par de 2 subs = 4 bases) ej. par de FUEGO2
 // Un ingrediente de nivel N tiene 2^(N-1) bases (1, 2, 4...).
 //
 // SERIALIZACIÓN (string en el genoma):
-//   - las BASES de un mismo ingrediente van unidas por "."   → "fuego.fuego" = un FUEGO2 (sub)
+//   - las BASES de un mismo ingrediente van unidas por "."   → "fire.fire" = un FUEGO2 (sub)
 //   - los INGREDIENTES de la araña van unidos por "+", en orden FIFO (más viejo primero)
-//   - ej. "fuego.fuego+agua"  =  { FUEGO2 (sub),  agua (base) }
+//   - ej. "fire.fire+water"  =  { FUEGO2 (sub),  water (base) }
 //
 // NOMBRE y COMBATE: se APLANAN a las bases (no importa la estructura) → `comps` devuelve TODAS
 // las bases (parte por "+" y por "."). Así `elementInfo`/`typeMultiplier`/stats ven el multiset
@@ -49,7 +50,7 @@ export const DIS = 0.93;   // multiplicador con desventaja
  * @returns {string[]}
  */
 export const comps = (el) => String(el).split(/[+.]/);
-// Subelemento = más de UN elemento base DISTINTO (fuego+fuego NO es sub: es puro acumulado).
+// Subelemento = más de UN elemento base DISTINTO (fire+fire NO es sub: es puro acumulado).
 /** @param {unknown} el */
 export const isSub = (el) => new Set(comps(el).filter(c => ELEMENTS.includes(c))).size > 1;
 
@@ -72,24 +73,24 @@ function parseQueues (el) {
   }
   return q;
 }
-// Vuelve a string: tamaños ascendentes, FIFO dentro de cada tamaño. 'fuego' si quedó vacío.
+// Vuelve a string: tamaños ascendentes, FIFO dentro de cada tamaño. 'fire' si quedó vacío.
 /** @param {Record<number, string[]>} q */
 function serializeQueues (q) {
   const out = [];
   for (const sz of Object.keys(q).map(Number).sort((a, b) => a - b)) for (const ing of q[sz]) out.push(ing);
-  return out.join('+') || 'fuego';
+  return out.join('+') || 'fire';
 }
 
-/** FUSIÓN de ingredientes (determinista). `maxNivel` = capacidad de la araña RESULTANTE
+/** FUSIÓN de ingredientes (determinista). `maxLevel` = capacidad de la araña RESULTANTE
  *  (1 base / 2 sub / 3 sub-sub). Empareja por nivel (posicional, FIFO), de complejo a simple;
- *  una pareja promueve al nivel siguiente SOLO si ese nivel ≤ maxNivel; si no, no se empareja y
+ *  una pareja promueve al nivel siguiente SOLO si ese nivel ≤ maxLevel; si no, no se empareja y
  *  los componentes quedan en su cola. NO descarta (eso es la devolución).
  * @param {string} elA
  * @param {string} elB
- * @param {number} maxNivel
+ * @param {number} maxLevel
  * @returns {string} */
-export function fuseIngredients (elA, elB, maxNivel) {
-  const maxSize = 1 << (Math.max(1, maxNivel | 0) - 1);   // nivel 1/2/3 → tamaño 1/2/4
+export function fuseIngredients (elA, elB, maxLevel) {
+  const maxSize = 1 << (Math.max(1, maxLevel | 0) - 1);   // nivel 1/2/3 → tamaño 1/2/4
   const qa = parseQueues(elA), qb = parseQueues(elB);
   /** @type {Record<number, string[]>} */
   const res = {};
@@ -110,14 +111,14 @@ export function fuseIngredients (elA, elB, maxNivel) {
   return serializeQueues(res);
 }
 
-/** DEVOLUCIÓN: une los ingredientes de ambas y DESCARTA los que superan `maxNivel` (la araña
+/** DEVOLUCIÓN: une los ingredientes de ambas y DESCARTA los que superan `maxLevel` (la araña
  *  bajó de rareza y ya no caben). No promueve.
  * @param {string} elA
  * @param {string} elB
- * @param {number} maxNivel
+ * @param {number} maxLevel
  * @returns {string} */
-export function degradeIngredients (elA, elB, maxNivel) {
-  const maxSize = 1 << (Math.max(1, maxNivel | 0) - 1);
+export function degradeIngredients (elA, elB, maxLevel) {
+  const maxSize = 1 << (Math.max(1, maxLevel | 0) - 1);
   const q = parseQueues(elA + '+' + elB);
   /** @type {Record<number, string[]>} */
   const kept = {};
@@ -133,7 +134,7 @@ export function degradeIngredients (elA, elB, maxNivel) {
  */
 export function mixElements (a, b) {
   const cs = comps(a).concat(comps(b)).filter(c => ELEMENTS.includes(c)).sort();
-  return (cs.length ? cs : ['fuego']).join('+');
+  return (cs.length ? cs : ['fire']).join('+');
 }
 
 /**
@@ -149,6 +150,18 @@ function baseMult (att, def) {
   if (diff === n - 1) return DIS;   // def es el anterior → att en desventaja
   return 1;
 }
+/**
+ * Ingredientes de un elemento (bases con multiplicidad), en el orden de ELEMENTS. Lo usan la
+ * ficha de la criatura y la fusión.
+ * @param {string} element
+ * @returns {{ key: string, n: number, info: ElementInfo }[]}
+ */
+export function ingredientsOf (element) {
+  /** @type {Record<string, number>} */
+  const counts = {}; for (const k of comps(element)) if (ELEMENT_INFO[k]) counts[k] = (counts[k] || 0) + 1;
+  return ELEMENTS.filter(b => counts[b]).map(b => ({ key: b, n: counts[b], info: ELEMENT_INFO[b] }));
+}
+
 /** Multiplicador de daño att→def. Soporta SUBELEMENTOS: el subelemento toma las
  *  VENTAJAS de ambos sin sumar debilidades (atacando elige su mejor componente;
  *  defendiendo, su mejor resistencia) → max_a min_d baseMult(a,d).
@@ -173,15 +186,15 @@ const rgbHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, M
 /** @type {Record<string, [string, string][]>} */
 const ELEMENT_NAMES = {
   // bases (4 intensidades)
-  fuego:  [['Brasa', 'Ember'], ['Llama', 'Flame'], ['Hoguera', 'Bonfire'], ['Infierno', 'Inferno']],
-  agua:   [['Rocío', 'Dew'], ['Marea', 'Tide'], ['Torrente', 'Torrent'], ['Abismo', 'Abyss']],
-  planta: [['Brote', 'Sprout'], ['Enredadera', 'Vine'], ['Selva', 'Jungle'], ['Ancestral', 'Elderwood']],
+  fire:  [['Brasa', 'Ember'], ['Llama', 'Flame'], ['Hoguera', 'Bonfire'], ['Infierno', 'Inferno']],
+  water:   [['Rocío', 'Dew'], ['Marea', 'Tide'], ['Torrente', 'Torrent'], ['Abismo', 'Abyss']],
+  plant: [['Brote', 'Sprout'], ['Enredadera', 'Vine'], ['Selva', 'Jungle'], ['Ancestral', 'Elderwood']],
   // subelementos (6 intensidades)
-  'agua+fuego':   [['Vaho', 'Haze'], ['Vapor', 'Steam'], ['Géiser', 'Geyser'], ['Tormenta', 'Storm'], ['Tifón', 'Typhoon'], ['Cataclismo', 'Cataclysm']],          // fuego + agua
-  'fuego+planta': [['Rescoldo', 'Cinder'], ['Ceniza', 'Ash'], ['Incendio', 'Wildfire'], ['Pira', 'Pyre'], ['Magma', 'Magma'], ['Volcán', 'Volcano']],               // fuego + planta
-  'agua+planta':  [['Musgo', 'Moss'], ['Limo', 'Silt'], ['Pantano', 'Marsh'], ['Ciénaga', 'Bog'], ['Manglar', 'Mangrove'], ['Diluvio', 'Deluge']],                  // agua + planta
+  'fire+water':   [['Vaho', 'Haze'], ['Vapor', 'Steam'], ['Géiser', 'Geyser'], ['Tormenta', 'Storm'], ['Tifón', 'Typhoon'], ['Cataclismo', 'Cataclysm']],          // fuego + agua
+  'fire+plant':   [['Rescoldo', 'Cinder'], ['Ceniza', 'Ash'], ['Incendio', 'Wildfire'], ['Pira', 'Pyre'], ['Magma', 'Magma'], ['Volcán', 'Volcano']],               // fuego + planta
+  'plant+water':  [['Musgo', 'Moss'], ['Limo', 'Silt'], ['Pantano', 'Marsh'], ['Ciénaga', 'Bog'], ['Manglar', 'Mangrove'], ['Diluvio', 'Deluge']],                  // agua + planta
   // triple (6 intensidades) — el ápice, sin "Prisma"
-  'agua+fuego+planta': [['Amalgama', 'Amalgam'], ['Quimera', 'Chimera'], ['Vórtice', 'Vortex'], ['Génesis', 'Genesis'], ['Edén', 'Eden'], ['Gaia', 'Gaia']],
+  'fire+plant+water': [['Amalgama', 'Amalgam'], ['Quimera', 'Chimera'], ['Vórtice', 'Vortex'], ['Génesis', 'Genesis'], ['Edén', 'Eden'], ['Gaia', 'Gaia']],
 };
 
 /** Etiqueta/colores de un elemento: NOMBRE del catálogo (combinación + intensidad por
@@ -190,7 +203,7 @@ const ELEMENT_NAMES = {
  * @returns {{ es: string, en: string, color: string, color2: string, sub?: boolean, intensity?: number, distinct?: string[] }} */
 export function elementInfo (el) {
   const all = comps(el).filter(c => ELEMENT_INFO[c]);
-  if (!all.length) return ELEMENT_INFO.fuego;
+  if (!all.length) return ELEMENT_INFO.fire;
   const distinct = [...new Set(all)].sort();
   let r = 0, g = 0, b = 0, r2 = 0, g2 = 0, b2 = 0;
   for (const c of all) { const i = ELEMENT_INFO[c]; const [x, y, z] = hx(i.color); const [x2, y2, z2] = hx(i.color2); r += x; g += y; b += z; r2 += x2; g2 += y2; b2 += z2; }

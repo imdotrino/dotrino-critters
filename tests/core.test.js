@@ -29,9 +29,9 @@ ok('critterSvg devuelve SVG válido', () => {
 });
 
 ok('typeMultiplier: ventaja/neutral/desventaja', () => {
-  assert.equal(typeMultiplier('fuego', 'agua'), ADV);   // fuego le gana al siguiente (agua)
-  assert.equal(typeMultiplier('agua', 'fuego'), DIS);    // agua en desventaja contra el anterior
-  assert.equal(typeMultiplier('fuego', 'fuego'), 1);   // mismo elemento → neutral
+  assert.equal(typeMultiplier('fire', 'water'), ADV);   // fuego le gana al siguiente (agua)
+  assert.equal(typeMultiplier('water', 'fire'), DIS);    // agua en desventaja contra el anterior
+  assert.equal(typeMultiplier('fire', 'fire'), 1);   // mismo elemento → neutral
 });
 
 // Equipos de 5 en la 3×3 (slots 0..4: frente 0,1,2 / fondo 3,4).
@@ -56,8 +56,8 @@ ok('batallas distintas con equipos distintos', () => {
 });
 
 ok('dos equipos DEFENSIVOS no empatan eternamente (rompe el standoff)', () => {
-  const A = ['da1', 'da2', 'da3'].map((id, i) => ({ id, level: 7, slot: i, policy: 'defensiva' }));
-  const B = ['db1', 'db2', 'db3'].map((id, i) => ({ id, level: 4, slot: i, policy: 'defensiva' }));
+  const A = ['da1', 'da2', 'da3'].map((id, i) => ({ id, level: 7, slot: i, policy: 'defensive' }));
+  const B = ['db1', 'db2', 'db3'].map((id, i) => ({ id, level: 4, slot: i, policy: 'defensive' }));
   const r = simulate(A, B, battleSeed(A, B, 'standoff'));
   assert.notEqual(r.winner, 'draw');                 // alguien avanza y gana
   assert.ok(r.cycles < 2000, 'no se estanca hasta el tope');
@@ -75,12 +75,12 @@ ok('puntos asignables: alloc suma stats; pointsFree correcto', () => {
 });
 
 ok('normalizeTarget: permutación completa y válida (tolera legacy/parcial/vacío)', () => {
-  const full = normalizeTarget(['soporte'], 'dps');
+  const full = normalizeTarget(['support'], 'dps');
   assert.equal(full.length, 5);
   assert.equal(new Set(full).size, 5);
-  assert.equal(full[0], 'soporte');                              // respeta lo pedido primero
-  assert.deepEqual([...full].sort(), ['cercano', 'debil', 'fuerte', 'rango', 'soporte']);
-  assert.equal(normalizeTarget('debil', 'tanque')[0], 'debil');  // legacy string → array
+  assert.equal(full[0], 'support');                              // respeta lo pedido primero
+  assert.deepEqual([...full].sort(), ['nearest', 'ranged', 'strongest', 'support', 'weakest']);
+  assert.equal(normalizeTarget('weakest', 'tank')[0], 'weakest');  // legacy string → array
   assert.equal(normalizeTarget(null, 'dps').length, 5);          // vacío → default por rol
 });
 
@@ -103,51 +103,51 @@ ok('rareza por partes: 9 rarezas (1 parte=índice 0 … 9=8); invocadas rareza 0
 
 ok('genoma-id: makeCritter reconstruye exacto y determinista', () => {
   // legs = MÁSCARA de bits: 7 = 0b111 = 3 patas (celdas 0,1,2)
-  const id = genomeId({ seed: 'sx', element: 'fuego', role: 'dps', appearance: { head: 1, thorax: 0, abdomen: 2, legs: 7, legStyle: 1, antennae: true, hue: 5, pattern: 1 } });
+  const id = genomeId({ seed: 'sx', element: 'fire', role: 'dps', appearance: { head: 1, thorax: 0, abdomen: 2, legs: 7, legStyle: 1, antennae: true, hue: 5, pattern: 1 } });
   const c1 = makeCritter(id), c2 = makeCritter(id);
   assert.deepEqual(c1, c2);
-  assert.equal(c1.element, 'fuego'); assert.equal(c1.role, 'dps');
+  assert.equal(c1.element, 'fire'); assert.equal(c1.role, 'dps');
   assert.equal(partsOf(c1.appearance), 6);   // 1(cabeza)+1(tórax)+1(abdomen)+3(patas)
   assert.equal(c1.rarityIndex, 5);           // 6 partes → índice 5 (Notable)
 });
 
 ok('subelemento: ventajas de ambos, sin sumar debilidades', () => {
-  assert.equal(mixElements('fuego', 'agua'), 'agua+fuego');
-  assert.equal(mixElements('fuego', 'fuego'), 'fuego+fuego');                          // acumula con multiplicidad
-  assert.equal(mixElements('agua+fuego', 'planta'), 'agua+fuego+planta');              // dual + base → triple
-  assert.equal(mixElements('agua+fuego+planta', 'agua'), 'agua+agua+fuego+planta');    // en profundidad SIGUE acumulando
-  assert.equal(typeMultiplier('agua+fuego', 'planta'), ADV);   // atacando: toma la ventaja (agua)
-  assert.equal(typeMultiplier('fuego', 'agua+fuego'), 1);       // el dual resiste/neutraliza por sus ingredientes
+  assert.equal(mixElements('fire', 'water'), 'fire+water');
+  assert.equal(mixElements('fire', 'fire'), 'fire+fire');                          // acumula con multiplicidad
+  assert.equal(mixElements('fire+water', 'plant'), 'fire+plant+water');              // dual + base → triple
+  assert.equal(mixElements('fire+plant+water', 'water'), 'fire+plant+water+water');    // en profundidad SIGUE acumulando
+  assert.equal(typeMultiplier('fire+water', 'plant'), ADV);   // atacando: toma la ventaja (agua)
+  assert.equal(typeMultiplier('fire', 'fire+water'), 1);       // el dual resiste/neutraliza por sus ingredientes
 });
 
 ok('potencia: puro 1.0; subelemento/triple débiles al nacer y potentes al madurar (índice 8)', () => {
-  assert.equal(elementMult('fuego', 0), 1);                                   // puro siempre 1.0
-  assert.equal(elementMult('fuego', 8), 1);
-  assert.ok(elementMult('agua+fuego', 0) < 0.7);                              // subelemento "cría" débil
-  assert.equal(Math.round(elementMult('agua+fuego', 8) * 100), 150);          // subelemento legendaria ×1.5
-  assert.equal(Math.round(elementMult('agua+fuego+planta', 8) * 100), 200);   // triple legendaria ×2.0
-  assert.ok(elementMult('agua+fuego+planta', 0) < 0.7);                       // triple cría muy débil (héroe débil)
+  assert.equal(elementMult('fire', 0), 1);                                   // puro siempre 1.0
+  assert.equal(elementMult('fire', 8), 1);
+  assert.ok(elementMult('fire+water', 0) < 0.7);                              // subelemento "cría" débil
+  assert.equal(Math.round(elementMult('fire+water', 8) * 100), 150);          // subelemento legendaria ×1.5
+  assert.equal(Math.round(elementMult('fire+plant+water', 8) * 100), 200);   // triple legendaria ×2.0
+  assert.ok(elementMult('fire+plant+water', 0) < 0.7);                       // triple cría muy débil (héroe débil)
   // acumulación en gradiente: base convergente fuerte < sub convergente suave; triple lineal
-  const baseAcc = elementMult('fuego+fuego', 8) - elementMult('fuego', 8);
-  const subAcc = elementMult('agua+agua+fuego', 8) - elementMult('agua+fuego', 8);
+  const baseAcc = elementMult('fire+fire', 8) - elementMult('fire', 8);
+  const subAcc = elementMult('fire+water+water', 8) - elementMult('fire+water', 8);
   assert.ok(baseAcc > 0 && subAcc > baseAcc);                                 // sub MENOS convergente que base (rinde más)
-  const t0 = elementMult('agua+fuego+planta', 8), t1 = elementMult('agua+agua+fuego+planta', 8), t2 = elementMult('agua+agua+agua+fuego+planta', 8);
+  const t0 = elementMult('fire+plant+water', 8), t1 = elementMult('fire+plant+water+water', 8), t2 = elementMult('fire+plant+water+water+water', 8);
   assert.ok((t1 - t0) > 0 && Math.abs((t1 - t0) - (t2 - t1)) < 1e-9);         // triple LINEAL (vale farmear leyendas)
 });
 
 ok('capacidad por rareza (de 3 en 3) + recorte determinista (degradado)', () => {
   assert.equal(capacityFor(0), 1); assert.equal(capacityFor(3), 2); assert.equal(capacityFor(6), 3);
-  assert.equal(clampElement('agua+fuego', 3), 'agua+fuego');         // cap 2 → cabe el subelemento
-  assert.equal(clampElement('agua+fuego', 0), 'fuego');              // cap 1 → recorta a 1 base (fuego < agua por orden)
-  assert.equal(clampElement('agua+fuego+planta', 2), 'fuego');       // cap 1 (rareza 3) → recorta a 1
+  assert.equal(clampElement('fire+water', 3), 'fire+water');         // cap 2 → cabe el subelemento
+  assert.equal(clampElement('fire+water', 0), 'fire');              // cap 1 → recorta a 1 base (fuego < agua por orden)
+  assert.equal(clampElement('fire+plant+water', 2), 'fire');       // cap 1 (rareza 3) → recorta a 1
 });
 
 ok('catálogo de 36 nombres: combinación + intensidad por acumulación', () => {
-  assert.equal(elementInfo('fuego').es, 'Brasa');                    // base, intensidad 0
-  assert.equal(elementInfo('fuego+fuego').es, 'Llama');             // fuego acumulado
-  assert.equal(elementInfo('agua+fuego').es, 'Vaho');              // subelemento mínimo
-  assert.equal(elementInfo('agua+fuego+fuego').es, 'Vapor');       // subelemento acumulado
-  assert.equal(elementInfo('agua+fuego+planta').es, 'Amalgama');   // triple (ápice, sin Prisma)
-  assert.equal(elementInfo('agua+agua+fuego+planta').es, 'Quimera'); // triple acumulado
-  assert.equal(typeMultiplier('agua+agua+fuego+planta', 'planta'), ADV); // combate por ingredientes (no por nombre)
+  assert.equal(elementInfo('fire').es, 'Brasa');                    // base, intensidad 0
+  assert.equal(elementInfo('fire+fire').es, 'Llama');             // fuego acumulado
+  assert.equal(elementInfo('fire+water').es, 'Vaho');              // subelemento mínimo
+  assert.equal(elementInfo('fire+fire+water').es, 'Vapor');       // subelemento acumulado
+  assert.equal(elementInfo('fire+plant+water').es, 'Amalgama');   // triple (ápice, sin Prisma)
+  assert.equal(elementInfo('fire+plant+water+water').es, 'Quimera'); // triple acumulado
+  assert.equal(typeMultiplier('fire+plant+water+water', 'plant'), ADV); // combate por ingredientes (no por nombre)
 });

@@ -4,6 +4,7 @@
 import { rngFrom, pick, rint } from '../lib/rng.js';
 import { hash32 } from '../lib/hash.js';
 import { ELEMENTS } from './types.js';
+import { parseLegacyGenome } from './legacy.js';
 import { ROLES, ROLE_WEIGHTS } from './roles.js';
 import { PASSIVES, ROLE_ACTIVE_POOL, ROLE_PASSIVE_POOL } from './abilities.js';
 import { raceName } from './names.js';
@@ -14,15 +15,15 @@ import { raceName } from './names.js';
 // en rampa y color en degradé.
 /** @type {Rarity[]} */
 export const RARITIES = [
-  { key: 'cria',        es: 'Cría',        en: 'Hatchling', budget: 1.00, color: '#94a3b8' },
-  { key: 'comun',       es: 'Común',       en: 'Common',    budget: 1.10, color: '#cbd5e1' },
-  { key: 'infrecuente', es: 'Infrecuente', en: 'Uncommon',  budget: 1.22, color: '#22c55e' },
-  { key: 'inusual',     es: 'Inusual',     en: 'Unusual',   budget: 1.34, color: '#14b8a6' },
-  { key: 'raro',        es: 'Raro',        en: 'Rare',      budget: 1.46, color: '#3b82f6' },
+  { key: 'hatchling',        es: 'Cría',        en: 'Hatchling', budget: 1.00, color: '#94a3b8' },
+  { key: 'common',       es: 'Común',       en: 'Common',    budget: 1.10, color: '#cbd5e1' },
+  { key: 'uncommon', es: 'Infrecuente', en: 'Uncommon',  budget: 1.22, color: '#22c55e' },
+  { key: 'unusual',     es: 'Inusual',     en: 'Unusual',   budget: 1.34, color: '#14b8a6' },
+  { key: 'rare',        es: 'Raro',        en: 'Rare',      budget: 1.46, color: '#3b82f6' },
   { key: 'notable',     es: 'Notable',     en: 'Notable',   budget: 1.58, color: '#8b5cf6' },
-  { key: 'epico',       es: 'Épico',       en: 'Epic',      budget: 1.70, color: '#a855f7' },
-  { key: 'mitico',      es: 'Mítico',      en: 'Mythic',    budget: 1.82, color: '#ec4899' },
-  { key: 'legendario',  es: 'Legendario',  en: 'Legendary', budget: 1.95, color: '#f59e0b' },
+  { key: 'epic',       es: 'Épico',       en: 'Epic',      budget: 1.70, color: '#a855f7' },
+  { key: 'mythic',      es: 'Mítico',      en: 'Mythic',    budget: 1.82, color: '#ec4899' },
+  { key: 'legendary',  es: 'Legendario',  en: 'Legendary', budget: 1.95, color: '#f59e0b' },
 ];
 export const RARITY_BY_KEY = Object.fromEntries(RARITIES.map((r, i) => [r.key, { ...r, index: i }]));
 
@@ -46,32 +47,32 @@ export function rarityFromParts (parts) { return RARITIES[rarityIndexFromParts(p
 
 // Estilo de combate (rasgo): probabilidad de flanquear según el rol.
 /** @type {Record<string, number>} */
-const FLANK = { dps: 0.7, distancia: 0.7, control: 0.6, soporte: 0.5, peleador: 0.4, tanque: 0.2 };
+const FLANK = { dps: 0.7, ranged: 0.7, control: 0.6, support: 0.5, bruiser: 0.4, tank: 0.2 };
 
 // "Genoma-id" de una criatura FUSIONADA: SEMILLA estable + elemento + rol + apariencia.
 // La SEMILLA (genética) fija nombre/pasiva/activa/jitter y NO cambia al fusionar/degradar
 // (la araña sigue siendo la misma); el elemento y las partes SÍ mutan.
+// Al reforzar, la semilla es el id de la madre, y el de una capturada lleva ':' (`e:semilla:nodo:i`).
+// Aquí se cambia por '.': ':' separa los campos, y con él la hija se leería corrida.
 /** @param {{ seed: string, element: string, role: string, appearance: Appearance }} g */
 export function genomeId (g) {
   const a = g.appearance;
-  return ['g', g.seed, g.element, g.role, a.head, a.thorax, a.abdomen, a.legs, a.legStyle, a.antennae ? 1 : 0, a.hue, a.pattern].join(':');
+  return ['g', g.seed.replaceAll(':', '.'), g.element, g.role, a.head, a.thorax, a.abdomen, a.legs, a.legStyle, a.antennae ? 1 : 0, a.hue, a.pattern].join(':');
 }
-/** @param {string | undefined} s */
-const isElementToken = (s) => !!s && String(s).split('+').every(c => ELEMENTS.includes(c));
 /**
  * @param {string} id
  * @returns {{ seed: string, element: string, role: string, appearance: Appearance }}
  */
 function parseGenome (id) {
   const p = id.split(':');
-  const old = isElementToken(p[1]);   // compat formato viejo (sin semilla): elemento en p[1]
+  const old = parseLegacyGenome(p);   // compat formato viejo (sin semilla): la semilla es el id entero
   const seed = old ? id : p[1];
-  const o = old ? 1 : 2;              // offset del elemento
+  const [element, role, head, thorax, abdomen, legs, legStyle, antennae, hue, pattern] = old || p.slice(2);
   return {
     seed,
-    element: p[o] || 'fuego',
-    role: ROLES.includes(p[o + 1]) ? p[o + 1] : ROLES[0],
-    appearance: { head: +p[o + 2] || 0, thorax: p[o + 3] == null ? -1 : +p[o + 3], abdomen: p[o + 4] == null ? -1 : +p[o + 4], legs: +p[o + 5] || 0, legStyle: +p[o + 6] || 0, antennae: p[o + 7] === '1', hue: +p[o + 8] || 0, pattern: +p[o + 9] || 0 },
+    element: element || 'fire',
+    role: ROLES.includes(role) ? role : ROLES[0],
+    appearance: { head: +head || 0, thorax: thorax == null ? -1 : +thorax, abdomen: abdomen == null ? -1 : +abdomen, legs: +legs || 0, legStyle: +legStyle || 0, antennae: antennae === '1', hue: +hue || 0, pattern: +pattern || 0 },
   };
 }
 /** Semilla genética estable de un id (la del genoma, o el id mismo si es salvaje). */
@@ -84,7 +85,7 @@ export const CAP_DISTINCT = [1, 1, 1, 2, 2, 2, 3, 3, 3];
 /** @param {number} ri */
 export const capacityFor = (ri) => CAP_DISTINCT[Math.max(0, Math.min(8, ri | 0))];
 /** @param {Record<string, number>} counts */
-const canonEl = (counts) => { const a = []; for (const k in counts) for (let i = 0; i < counts[k]; i++) a.push(k); return (a.length ? a.sort() : ['fuego']).join('+'); };
+const canonEl = (counts) => { const a = []; for (const k in counts) for (let i = 0; i < counts[k]; i++) a.push(k); return (a.length ? a.sort() : ['fire']).join('+'); };
 /** Recorta el multiset a la capacidad (distintos) de la rareza: conserva los más
  *  acumulados (multiplicidad desc, luego orden canónico). Determinista.
  * @param {string} element
@@ -95,7 +96,7 @@ export function clampElement (element, rarityIndex) {
   /** @type {Record<string, number>} */
   const counts = {}; for (const c of String(element).split(/[+.]/)) if (ELEMENTS.includes(c)) counts[c] = (counts[c] || 0) + 1;
   const distinct = Object.keys(counts);
-  if (!distinct.length) return 'fuego';
+  if (!distinct.length) return 'fire';
   if (distinct.length <= cap) return canonEl(counts);
   distinct.sort((a, b) => (counts[b] - counts[a]) || (ELEMENTS.indexOf(a) - ELEMENTS.indexOf(b)));
   /** @type {Record<string, number>} */
@@ -113,7 +114,7 @@ export function foldElement (element, rarityIndex) {
   /** @type {Record<string, number>} */
   const counts = {}; for (const c of String(element).split(/[+.]/)) if (ELEMENTS.includes(c)) counts[c] = (counts[c] || 0) + 1;
   const distinct = Object.keys(counts);
-  if (!distinct.length) return 'fuego';
+  if (!distinct.length) return 'fire';
   if (distinct.length <= cap) return canonEl(counts);
   distinct.sort((a, b) => (counts[b] - counts[a]) || (ELEMENTS.indexOf(a) - ELEMENTS.indexOf(b)));
   const keep = distinct.slice(0, cap);

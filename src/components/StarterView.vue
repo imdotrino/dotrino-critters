@@ -11,12 +11,12 @@ function choose (id) { chooseStarter(id); }
 <template>
   <div class="starter">
     <div class="brand" style="margin-top:env(safe-area-inset-top)"><img src="/icon.svg" alt="" /><span>Critters</span></div>
-    <h2 class="st-title">{{ t('eligeInicial') }}</h2>
-    <p class="hint" style="text-align:center;max-width:340px">{{ t('eligeInicialHint') }}</p>
+    <h2 class="st-title">{{ t('chooseStarter') }}</h2>
+    <p class="hint" style="text-align:center;max-width:340px">{{ t('chooseStarterHint') }}</p>
     <div class="grid-cards" style="max-width:520px;width:100%" data-testid="starter-grid">
       <div v-for="(id, i) in game.starterOptions" :key="id" class="pick" @click="choose(id)" :data-testid="'starter-' + i">
         <CritterCard :instance="{ id, level: 1 }" :size="92" />
-        <button class="btn block" style="margin-top:8px">{{ t('elegir') }}</button>
+        <button class="btn block" style="margin-top:8px">{{ t('choose') }}</button>
       </div>
     </div>
   </div>

@@ -23,5 +23,7 @@ const controller = createNotifications({
   push: provider,
 });
 
+/** @returns {ReturnType<typeof createNotifications>} */
 export function getNotificationsController () { return controller; }
+/** Suscribe este aparato al Web Push si el proveedor lo permite. @returns {Promise<unknown>} */
 export function ensurePushSubscribed () { return provider.ensureSubscribed ? provider.ensureSubscribed() : Promise.resolve(); }

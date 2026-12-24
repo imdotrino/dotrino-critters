@@ -10,17 +10,17 @@ import CritterCard from './CritterCard.vue';
 
 const err = ref('');
 const cost = computed(() => summonCost());   // sube 1% por cada invocación
-function doSummon () { const r = summon(); if (r && r.error === 'coins') { err.value = t('sinMonedas'); return; } err.value = ''; if (r && r.instance) openCritter(r.instance.uid); }
+function doSummon () { const r = summon(); if (r && r.error === 'coins') { err.value = t('noCoins'); return; } err.value = ''; if (r && r.instance) openCritter(r.instance.uid); }
 </script>
 
 <template>
   <div class="col-head">
-    <button class="btn col-summon" :disabled="game.wallet.coins < cost" @click="doSummon" data-testid="summon-btn">✦ {{ t('invocarBtn') }} · 🪙{{ cost }}</button>
+    <button class="btn col-summon" :disabled="game.wallet.coins < cost" @click="doSummon" data-testid="summon-btn">✦ {{ t('summonBtn') }} · 🪙{{ cost }}</button>
   </div>
   <p class="hint" v-if="err" style="color:var(--bad)">{{ err }}</p>
-  <p class="hint">{{ t('invocarHint') }}</p>
+  <p class="hint">{{ t('summonHint') }}</p>
 
-  <p v-if="!game.collection.length" class="hint">{{ t('colVacia') }}</p>
+  <p v-if="!game.collection.length" class="hint">{{ t('collectionEmpty') }}</p>
   <div class="grid-cards" data-testid="collection-grid">
     <div v-for="i in game.collection" :key="i.uid" @click="openCritter(i.uid)" style="cursor:pointer">
       <CritterCard :instance="i" :size="84" />

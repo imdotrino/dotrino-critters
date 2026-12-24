@@ -115,10 +115,10 @@ function applyDrop (targetLid, targetSlot) {
 
   <div class="team-layout">
   <div class="lineups" data-testid="team-lineups">
-    <button class="lu-new" @click="createLineup()" data-testid="team-new-lineup">＋ {{ t('nueva') }}</button>
+    <button class="lu-new" @click="createLineup()" data-testid="team-new-lineup">＋ {{ t('newLineup') }}</button>
     <div v-for="lu in game.lineups" :key="lu.id" class="lineup" :class="{ act: lu.id === game.activeLineup }">
       <div class="lu-row">
-        <button class="lu-use" :class="{ on: lu.id === game.activeLineup }" @click="setActiveLineup(lu.id)">{{ lu.id === game.activeLineup ? '★ ' + t('enUso') : '☆ ' + t('usar') }}</button>
+        <button class="lu-use" :class="{ on: lu.id === game.activeLineup }" @click="setActiveLineup(lu.id)">{{ lu.id === game.activeLineup ? '★ ' + t('inUse') : '☆ ' + t('use') }}</button>
         <input class="lu-name" :value="lu.name" @change="(/** @type {Event} */ e) => renameLineup(lu.id, /** @type {HTMLInputElement} */ (e.target).value)" maxlength="20" />
         <span class="lu-count">{{ countOf(lu) }}/{{ TEAM_MAX }}</span>
         <button class="lu-del" @click="deleteLineup(lu.id)" :disabled="game.lineups.length <= 1" title="🗑">🗑</button>
@@ -129,26 +129,26 @@ function applyDrop (targetLid, targetSlot) {
              @pointerdown="onDown($event, lu.team[s - 1], { type: 'lineup', id: lu.id, slot: s - 1 })">
           <template v-if="lu.team[s - 1] && !dragging(lu.id, s - 1)">
             <div class="mini-svg" :style="{ '--el': elColor(lu.team[s - 1]) }" v-html="svgFor(lu.team[s - 1], 38)"></div>
-            <span class="mini-lv">{{ t('nv') }}{{ levelOf(lu.team[s - 1]) }}</span>
+            <span class="mini-lv">{{ t('lv') }}{{ levelOf(lu.team[s - 1]) }}</span>
             <span v-if="freePts(lu.team[s - 1]) > 0" class="mini-pts">✦{{ freePts(lu.team[s - 1]) }}</span>
           </template>
           <span v-else-if="!lu.team[s - 1]" class="mini-plus">+</span>
         </div>
-        <span class="front-tag">▲ {{ t('rival') }}</span>
+        <span class="front-tag">▲ {{ t('enemy') }}</span>
       </div>
     </div>
   </div>
 
   <div class="bench-zone" data-bench data-testid="team-bench">
-    <div class="bench-title">{{ t('banquillo') }} · {{ bench.length }}</div>
+    <div class="bench-title">{{ t('bench') }} · {{ bench.length }}</div>
     <div class="bench">
       <div v-for="i in bench" :key="i.uid" class="bench-item" :style="{ '--el': elColor(i.uid), opacity: drag.active && drag.uid === i.uid ? 0.4 : 1 }"
            @pointerdown="onDown($event, i.uid, { type: 'bench' })">
         <div class="bench-svg" v-html="svgFor(i.uid, 48)"></div>
-        <span class="bench-lv">{{ t('nv') }}{{ levelOf(i.uid) }}</span>
+        <span class="bench-lv">{{ t('lv') }}{{ levelOf(i.uid) }}</span>
         <span v-if="freePts(i.uid) > 0" class="bench-pts">✦{{ freePts(i.uid) }}</span>
       </div>
-      <p v-if="!bench.length" class="hint" style="margin:6px 0">{{ t('banquilloVacio') }}</p>
+      <p v-if="!bench.length" class="hint" style="margin:6px 0">{{ t('benchEmpty') }}</p>
     </div>
   </div>
   </div>

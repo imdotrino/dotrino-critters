@@ -42,7 +42,6 @@ export function awardXp (inst, amount) {
   while (inst.xp >= xpForNext(inst.level)) { inst.xp -= xpForNext(inst.level); inst.level++; }
 }
 
-/** Invoca una criatura nueva (id fresco → criatura determinista por ese id). */
 // Coloca uid en la alineación activa si queda lugar (≤5), en orden de formación. QoL: la
 // invocada/capturada entra directo al equipo y se puede pelear sin pasar por Equipo.
 /** @param {string} uid */
@@ -62,8 +61,13 @@ export function grantShareReward (kind) {
 }
 // Costo de la PRÓXIMA invocación: sube 1% COMPUESTO por cada invocación hecha (tope blando
 // que escala con el propio precio). Determinista al total de invocaciones. floor → entero.
+/** @returns {number} monedas que cuesta la próxima invocación */
 export function summonCost () { return Math.floor(SUMMON_COST * Math.pow(1.01, game.summons || 0)); }
 
+/**
+ * Invoca una criatura nueva y la coloca en la alineación si queda lugar.
+ * @returns {{ error: string, instance?: undefined } | { instance: Instance, error?: undefined }}
+ */
 export function summon () {
   const cost = summonCost();
   if (game.wallet.coins < cost) return { error: 'coins' };
@@ -89,6 +93,7 @@ export function feed (uid) {
 }
 
 // ---- equipo (rejilla 3×3, slots 0..8) ----
+/** @returns {number} criaturas en la alineación activa */
 export function teamCount () { return game.team.filter(Boolean).length; }
 /** @param {string} uid */
 export function slotOfUid (uid) { return game.team.indexOf(uid); }
@@ -118,7 +123,7 @@ export function teamInstances () {
   return out;
 }
 /** @returns {TeamMember[]} */
-export function teamSnapshot () { return teamInstances().map(x => ({ id: x.instance.id, level: x.instance.level, slot: x.slot, rol: x.instance.rol, target: x.instance.target, alloc: x.instance.alloc })); }
+export function teamSnapshot () { return teamInstances().map(x => ({ id: x.instance.id, level: x.instance.level, slot: x.slot, actionRole: x.instance.actionRole, target: x.instance.target, alloc: x.instance.alloc })); }
 
 // ---- alineaciones (varias formaciones; una araña puede estar en varias) ----
 /** @param {string} id */
@@ -136,14 +141,14 @@ function purgeUid (uid) { for (const l of game.lineups) for (let i = 0; i < l.te
 /** Cambia la política de movimiento de una instancia. */
 /** @param {string} uid @param {string} policy */
 export function setPolicy (uid, policy) { const i = instanceByUid(uid); if (i) { i.policy = policy; persist(); } }
-/** Rol de ACCIÓN visible (string: 'atacante' | 'defensa' | 'soporte'). Se expande a su
- *  secuencia fija en el motor (normalizeRol). */
-/** @param {string} uid @param {string} rolKey */
-export function setRol (uid, rolKey) { const i = instanceByUid(uid); if (i) { i.rol = rolKey; persist(); } }
+/** Rol de ACCIÓN visible (string: 'attacker' | 'defender' | 'support'). Se expande a su
+ *  secuencia fija en el motor (normalizeActionRole). */
+/** @param {string} uid @param {string} actionRole */
+export function setActionRole (uid, actionRole) { const i = instanceByUid(uid); if (i) { i.actionRole = actionRole; persist(); } }
 /** Apodo personalizado (máx 16). Vacío = quita el apodo (vuelve a mostrar solo la raza). */
 /** @param {string} uid @param {string} nick */
 export function setNick (uid, nick) { const i = instanceByUid(uid); if (!i) return; const n = String(nick || '').trim().slice(0, 16); if (n) i.nick = n; else delete i.nick; persist(); }
-/** Objetivo con NOMBRE (string adjetivo: rematador/oportunista/cazador/verdugo/certero).
+/** Objetivo con NOMBRE (string adjetivo: finisher/opportunist/hunter/executioner/marksman).
  *  Mapea a su secuencia fija en el motor (normalizeTargets). */
 /** @param {string} uid @param {string} objKey */
 export function setTarget (uid, objKey) { const i = instanceByUid(uid); if (i) { i.target = objKey; persist(); } }
@@ -236,7 +241,7 @@ export function fightCampaign (nodeId) {
   const ti = teamInstances();
   if (!ti.length) return { error: 'noteam' };
   game.lastNode = node.id;   // recordar el último enfrentamiento (botón "ir al último")
-  const mine = ti.map(x => ({ id: x.instance.id, level: x.instance.level, slot: x.slot, rol: x.instance.rol, target: x.instance.target, alloc: x.instance.alloc }));
+  const mine = teamSnapshot();
   const enemies = enemyTeam(node, campaignSeed());
   const result = simulate(mine, enemies, nodeBattleSeed(mine, node, campaignSeed()), { terrain: node.terrain || null });
   const win = result.winner === 'A';

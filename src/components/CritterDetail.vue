@@ -1,13 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { instanceByUid, critterById, game, displayName } from '../game/state.js';
-import { feed, FEED_COST, setRol, setTarget, adjustAlloc, resetAlloc, setNick } from '../game/actions.js';
+import { feed, FEED_COST, setActionRole, setTarget, adjustAlloc, resetAlloc, setNick } from '../game/actions.js';
 import { critterSvg } from '../critter/svg.js';
 import { use3dRender, genomeOf } from '../critter/render3d.js';
 import { statsAtLevel, STAT_KEYS, pointsFree, xpForNext, RARITY_BY_KEY } from '../critter/forge.js';
 import { ACTIVES, PASSIVES } from '../critter/abilities.js';
-import { elementInfo, ELEMENT_INFO, comps } from '../critter/types.js';
-import { ROL_INFO, ROL_KEYS, rolPrimary, OBJ_INFO, OBJ_KEYS, objPrimary } from '../battle/policies.js';
+import { elementInfo, ingredientsOf } from '../critter/types.js';
+import { ACTION_ROLE_INFO, ACTION_ROLE_KEYS, primaryActionRole, OBJ_INFO, OBJ_KEYS, objPrimary } from '../battle/policies.js';
 import { t, loc } from '../i18n.js';
 
 // Perfil + configuración de UNA criatura. Se abre tocando su avatar en cualquier
@@ -31,10 +31,9 @@ const elInfo = computed(() => critter.value ? elementInfo(critter.value.element)
 // Composición de INGREDIENTES (multiset de bases con multiplicidad) → barra + leyenda.
 const ingredients = computed(() => {
   const c = critter.value; if (!c) return [];
-  /** @type {Record<string, number>} */
-  const counts = {}; for (const k of comps(c.element)) if (ELEMENT_INFO[k]) counts[k] = (counts[k] || 0) + 1;
-  const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
-  return ['fuego', 'agua', 'planta'].filter(b => counts[b]).map(b => ({ key: b, n: counts[b], pct: Math.round(100 * counts[b] / total), info: ELEMENT_INFO[b] }));
+  const list = ingredientsOf(c.element);
+  const total = list.reduce((a, x) => a + x.n, 0);
+  return list.map(x => ({ ...x, pct: Math.round(100 * x.n / total) }));
 });
 const ingTotal = computed(() => ingredients.value.reduce((a, x) => a + x.n, 0));
 
@@ -45,9 +44,9 @@ const xpPct = computed(() => Math.min(100, Math.round(100 * xpCur.value / xpNeed
 
 const TABS = [
   { k: 'stats', i: '📊', l: 'tabStats' },
-  { k: 'elem', i: '🧪', l: 'tabElemento' },
-  { k: 'hab', i: '✦', l: 'tabHabilidades' },
-  { k: 'comb', i: '⚔', l: 'tabCombate' },
+  { k: 'elem', i: '🧪', l: 'tabElement' },
+  { k: 'hab', i: '✦', l: 'tabAbilities' },
+  { k: 'comb', i: '⚔', l: 'tabCombat' },
 ];
 const tab = ref('stats');
 
@@ -62,21 +61,21 @@ function decPt (s) { adjustAlloc(props.uid, s, -1); }
 function resetPts () { resetAlloc(props.uid); }
 /** @param {Event} e */
 function onNick (e) { setNick(props.uid, /** @type {HTMLInputElement} */ (e.target).value); }
-function doFeed () { const r = feed(props.uid); err.value = (r && r.error === 'frags') ? t('sinFrags') : ''; }
+function doFeed () { const r = feed(props.uid); err.value = (r && r.error === 'frags') ? t('noFrags') : ''; }
 
 // COMBATE: dos selecciones simples con NOMBRE.
-//  - rolSel: UN rol de acción (atacante/defensa/soporte) → secuencia fija en el motor.
+//  - actionRoleSel: UN rol de acción (atacante/defensa/soporte) → secuencia fija en el motor.
 //  - objSel: UN adjetivo de objetivo (rematador/oportunista/...) → secuencia fija de criterios.
-const rolSel = ref('atacante');
-const objSel = ref('oportunista');
+const actionRoleSel = ref('attacker');
+const objSel = ref('opportunist');
 watch(() => props.uid, () => {
   const role = critter.value && critter.value.role;
-  rolSel.value = rolPrimary(inst.value && (inst.value.rol || inst.value.policy), role);
+  actionRoleSel.value = primaryActionRole(inst.value && (inst.value.actionRole || inst.value.policy), role);
   objSel.value = objPrimary(inst.value && inst.value.target, role);
   tab.value = 'stats';
 }, { immediate: true });
 /** @param {string} k */
-function pickRol (k) { if (k === rolSel.value) return; rolSel.value = k; setRol(props.uid, k); }
+function pickActionRole (k) { if (k === actionRoleSel.value) return; actionRoleSel.value = k; setActionRole(props.uid, k); }
 /** @param {string} k */
 function pickObj (k) { if (k === objSel.value) return; objSel.value = k; setTarget(props.uid, k); }
 </script>
@@ -91,12 +90,12 @@ function pickObj (k) { if (k === objSel.value) return; objSel.value = k; setTarg
           <div class="d-circle" v-html="svgBig"></div>
           <img v-show="art3dReady" class="d-persp" :src="art3d" alt="" />
         </div>
-        <span v-if="free > 0" class="d-pts" :title="t('lblLibres')">✦{{ free }}</span>
+        <span v-if="free > 0" class="d-pts" :title="t('lblFree')">✦{{ free }}</span>
       </div>
       <h2 style="margin-top:4px">{{ displayName(inst, critter) }}</h2>
-      <input class="nick-in" :value="inst.nick || ''" :placeholder="t('apodoPh') + ' (' + critter.name + ')'" maxlength="16" @change="onNick" :title="t('apodo')" />
+      <input class="nick-in" :value="inst.nick || ''" :placeholder="t('nicknamePh') + ' (' + critter.name + ')'" maxlength="16" @change="onNick" :title="t('nickname')" />
       <div class="chips" style="justify-content:center;margin:6px 0 4px">
-        <span class="chip">{{ t('nv') }}{{ inst.level }}</span>
+        <span class="chip">{{ t('lv') }}{{ inst.level }}</span>
         <span v-if="rar" class="chip" :style="{ color: rar.color, borderColor: rar.color }">{{ loc(rar) }}</span>
       </div>
 
@@ -107,10 +106,10 @@ function pickObj (k) { if (k === objSel.value) return; objSel.value = k; setTarg
       <!-- STATS -->
       <div v-show="tab === 'stats'" class="dpane">
         <div class="xpbar"><i :style="{ width: xpPct + '%' }"></i></div>
-        <div class="xp-cap">XP {{ xpCur }}/{{ xpNeed }} · {{ Math.max(0, xpNeed - xpCur) }} → {{ t('nv') }}{{ inst.level + 1 }}</div>
+        <div class="xp-cap">XP {{ xpCur }}/{{ xpNeed }} · {{ Math.max(0, xpNeed - xpCur) }} → {{ t('lv') }}{{ inst.level + 1 }}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px">
-          <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">{{ t('puntos') }} · {{ t('lblLibres') }}: <b style="color:var(--cyan)">{{ free }}</b></span>
-          <button class="chip" @click="resetPts">{{ t('resetear') }}</button>
+          <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">{{ t('points') }} · {{ t('lblFree') }}: <b style="color:var(--cyan)">{{ free }}</b></span>
+          <button class="chip" @click="resetPts">{{ t('reset') }}</button>
         </div>
         <div v-for="s in STAT_KEYS" :key="s" class="alloc-row">
           <span class="al-k">{{ t('stat' + s) }}</span>
@@ -126,7 +125,7 @@ function pickObj (k) { if (k === objSel.value) return; objSel.value = k; setTarg
         <div class="chips" style="justify-content:center;margin-bottom:8px">
           <span v-if="elInfo" class="chip" :style="{ color: elInfo.color, borderColor: elInfo.color }">{{ loc(elInfo) }}</span>
         </div>
-        <div class="comp-title">{{ t('composicion') }}</div>
+        <div class="comp-title">{{ t('composition') }}</div>
         <div class="comp-bar">
           <span v-for="g in ingredients" :key="g.key" class="comp-seg" :style="{ width: g.pct + '%', background: g.info.color }"></span>
         </div>
@@ -135,40 +134,40 @@ function pickObj (k) { if (k === objSel.value) return; objSel.value = k; setTarg
             <span class="comp-dot" :style="{ background: g.info.color }"></span>{{ loc(g.info) }} <b>×{{ g.n }}</b>
           </span>
         </div>
-        <div class="hint" style="margin-top:6px">{{ ingTotal }} {{ t('ingredientes') }} · {{ ingredients.length }} {{ t('distintos') }}</div>
+        <div class="hint" style="margin-top:6px">{{ ingTotal }} {{ t('ingredients') }} · {{ ingredients.length }} {{ t('distinct') }}</div>
       </div>
 
       <!-- HABILIDADES -->
       <div v-show="tab === 'hab'" class="dpane" style="text-align:left;font-size:13px">
-        <p style="margin:8px 0"><b style="color:var(--accent)">{{ t('activa') }}:</b> {{ loc(activeInfo) }}<br><span style="color:var(--muted)">{{ loc(activeInfo?.d) }}</span></p>
-        <p style="margin:8px 0"><b style="color:var(--accent)">{{ t('pasiva') }}:</b> {{ loc(passiveInfo) }}<br><span style="color:var(--muted)">{{ loc(passiveInfo?.d) }}</span></p>
+        <p style="margin:8px 0"><b style="color:var(--accent)">{{ t('active') }}:</b> {{ loc(activeInfo) }}<br><span style="color:var(--muted)">{{ loc(activeInfo?.d) }}</span></p>
+        <p style="margin:8px 0"><b style="color:var(--accent)">{{ t('passive') }}:</b> {{ loc(passiveInfo) }}<br><span style="color:var(--muted)">{{ loc(passiveInfo?.d) }}</span></p>
       </div>
 
       <!-- COMBATE: rol de acción + objetivo (dos selecciones simples con nombre) -->
       <div v-show="tab === 'comb'" class="dpane">
-        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">{{ t('rol') }}</div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">{{ t('role') }}</div>
         <div class="sel-list">
-          <button v-for="k in ROL_KEYS" :key="k" class="sel-row" :class="{ on: rolSel === k }" @click="pickRol(k)">
+          <button v-for="k in ACTION_ROLE_KEYS" :key="k" class="sel-row" :class="{ on: actionRoleSel === k }" @click="pickActionRole(k)">
             <span class="sel-mark"></span>
-            <span class="sel-txt"><b>{{ loc(ROL_INFO[k]) }}</b><small>{{ loc(ROL_INFO[k].d) }}</small></span>
+            <span class="sel-txt"><b>{{ loc(ACTION_ROLE_INFO[k]) }}</b><small>{{ loc(ACTION_ROLE_INFO[k].d) }}</small></span>
           </button>
         </div>
 
-        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px">{{ t('objetivo') }}</div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px">{{ t('target') }}</div>
         <div class="sel-list">
           <button v-for="k in OBJ_KEYS" :key="k" class="sel-row" :class="{ on: objSel === k }" @click="pickObj(k)">
             <span class="sel-mark"></span>
             <span class="sel-txt"><b>{{ loc(OBJ_INFO[k]) }}</b><small>{{ loc(OBJ_INFO[k].d) }}</small></span>
           </button>
         </div>
-        <div class="hint" style="margin-top:6px;text-align:center">{{ t('objetivoHint') }}</div>
+        <div class="hint" style="margin-top:6px;text-align:center">{{ t('targetHint') }}</div>
       </div>
 
       <div class="row-btns" style="margin-top:12px" data-testid="detail-actions">
-        <button class="btn" :disabled="game.wallet.frags < FEED_COST" @click="doFeed" data-testid="detail-feed">{{ t('alimentar') }} · 🔹{{ FEED_COST }}</button>
-        <button class="btn sec" @click="emit('close')">{{ t('cerrar') }}</button>
+        <button class="btn" :disabled="game.wallet.frags < FEED_COST" @click="doFeed" data-testid="detail-feed">{{ t('feed') }} · 🔹{{ FEED_COST }}</button>
+        <button class="btn sec" @click="emit('close')">{{ t('close') }}</button>
       </div>
-      <p class="hint" v-if="tab === 'stats'">{{ t('alimentarHint') }}</p>
+      <p class="hint" v-if="tab === 'stats'">{{ t('feedHint') }}</p>
       <p v-if="err" class="hint" style="color:var(--bad)">{{ err }}</p>
     </div>
   </div>

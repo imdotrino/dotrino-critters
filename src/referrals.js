@@ -1,8 +1,8 @@
 // Recompensa de ESTRELLAS por compartir (mecánica "por diversión", sin anti-trampa: es
 // autohosteado y las recompensas viven en el store del propio usuario). Estilo Diamonds.
 //
-// - Compartís tu enlace `#i=<pack(tu pubkey)>` (va por el botón de support del header).
-// - Quien lo abre te manda un acuse por la cola del proxy → sumás un referido (estrellas+monedas).
+// - Compartes tu enlace `#i=<pack(tu pubkey)>` (va por el botón de support del header).
+// - Quien lo abre te manda un acuse por la cola del proxy → sumas un referido (estrellas+monedas).
 // - Quien abre TU link también gana (consumir), un poco menos. Dedup por pubkey.
 //
 // Reusa @dotrino/notifications (createShareReceipts + pack/unpackPubkey).
@@ -21,17 +21,19 @@ const LS_CONSUMED = 'critters_consumed';
 let _set = new Set();        // referidos (invitador)
 /** @type {Set<string>} */
 let _consumed = new Set();   // links consumidos (consumidor)
-/** @typedef {(c: { referidos: number, consumidos: number }) => void} ChangeListener */
+/** @typedef {(c: { referrals: number, consumed: number }) => void} ChangeListener */
 /** @type {ChangeListener} */
 let _onChange = () => {};
 /** @type {import('@dotrino/notifications').ShareReceipts | null} */
 let _receipts = null;
 
+/** @returns {number} amigos que entraron con mi invitación */
 export function referralCount () { return _set.size; }
+/** @returns {number} invitaciones de otros que abrí */
 export function consumedCount () { return _consumed.size; }
 /** @param {ChangeListener | null | undefined} fn */
 export function onReferralsChange (fn) { _onChange = fn || (() => {}); }
-function emit () { try { _onChange({ referidos: _set.size, consumidos: _consumed.size }); } catch {} }
+function emit () { try { _onChange({ referrals: _set.size, consumed: _consumed.size }); } catch {} }
 
 function loadLocal () {
   try { const a = JSON.parse(localStorage.getItem(LS_REF) || 'null'); if (Array.isArray(a)) _set = new Set(a); } catch {}
@@ -72,14 +74,14 @@ function receipts () {
   return _receipts;
 }
 
-/** Mi enlace de invitación (`#i=<pubkey>`), o null si no hay identidad. */
+/** Mi enlace de invitación (`#i=<pubkey>`), o null si no hay identidad. @returns {Promise<string | null>} */
 export async function inviteLink () {
   const id = await getIdentity();
   const pk = id && id.me && id.me.publickey;
   return pk ? (BASE + '#i=' + packPubkey(pk)) : null;
 }
 
-/** Lado AUTOR: cargar el set (local + store) y escuchar acuses entrantes. Idempotente. */
+/** Lado AUTOR: cargar el set (local + store) y escuchar acuses entrantes. Idempotente. @returns {Promise<void>} */
 export async function startReferrals () {
   loadLocal(); emit();
   await ensureConnected();
@@ -89,7 +91,8 @@ export async function startReferrals () {
 }
 
 /** Lado del que ABRE: si la URL trae `#i=<pubkey>`, cuenta como consumido (te premia) y
- *  avisa al invitador (best-effort). Limpia el hash. No-op si es tu propia invitación. */
+ *  avisa al invitador (best-effort). Limpia el hash. No-op si es tu propia invitación.
+ * @returns {Promise<void>} */
 export async function handleInviteHash () {
   const m = (location.hash || '').match(/[#&]i=([^&]+)/);
   if (!m) return;

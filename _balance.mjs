@@ -43,12 +43,12 @@ console.log('\n========== BALANCE CRITTERS ==========');
 
 // A) ONBOARDING: jugador fresco vs nodos de anillo 1 (diff 3-5).
 console.log('\n[A] Onboarding (jugador fresco, sin puntos):');
-const starter1 = [{ el: 'fuego', role: 'peleador', parts: 2, level: 1 }];   // 1 starter rareza1 lvl1
+const starter1 = [{ el: 'fire', role: 'bruiser', parts: 2, level: 1 }];   // 1 starter rareza1 lvl1
 for (const d of [1, 2, 3, 4]) {
   const r = duel(team(starter1, 'st', false), enemyTeam(d, 'n'), 120);
   console.log(`  1 starter lvl1  vs nodo diff ${d} (${enemyTeam(d, 'n').length} enem lvl${d}): win ${pct(r.winA)}`);
 }
-const team3 = team(Array.from({ length: 3 }, (_, i) => ({ el: ELEMENTS[i % 3], role: ['peleador', 'tanque', 'dps'][i], parts: 2, level: 1 })), 'p3', false);
+const team3 = team(Array.from({ length: 3 }, (_, i) => ({ el: ELEMENTS[i % 3], role: ['bruiser', 'tank', 'dps'][i], parts: 2, level: 1 })), 'p3', false);
 for (const d of [2, 3, 4, 5]) console.log(`  equipo 3×lvl1   vs nodo diff ${d}: win ${pct(duel(team3, enemyTeam(d, 'n'), 120).winA)}`);
 const team5lvl1 = team(Array.from({ length: 5 }, (_, i) => ({ el: ELEMENTS[i % 3], role: ROLES[i % 6], parts: 2, level: 1 })), 'p5', false);
 for (const d of [3, 4, 5, 6]) console.log(`  equipo 5×lvl1   vs nodo diff ${d}: win ${pct(duel(team5lvl1, enemyTeam(d, 'n'), 120).winA)}`);
@@ -56,33 +56,33 @@ for (const d of [3, 4, 5, 6]) console.log(`  equipo 5×lvl1   vs nodo diff ${d}:
 // B) ELEMENTOS (RPS): MISMAS semillas (mismas habilidades) — solo cambia el elemento.
 console.log('\n[B] Elementos (ventaja pura, mismas habilidades):');
 const elemTeam = (el) => Array.from({ length: 5 }, (_, i) => { const id = spec('E' + i, el, 'dps', 5); return { id, level: 8, slot: SLOTS5[i], alloc: autoAlloc(makeCritter(id), 8) }; });
-for (const [x, y] of [['fuego', 'agua'], ['agua', 'planta'], ['planta', 'fuego'], ['fuego', 'fuego']]) {
+for (const [x, y] of [['fire', 'water'], ['water', 'plant'], ['plant', 'fire'], ['fire', 'fire']]) {
   const r = duel(elemTeam(x), elemTeam(y), 200);
   console.log(`  ${x} vs ${y}: el 1º gana ${pct(r.winA)}  (debería ~50% el espejo, ~65-75% con ventaja)`);
 }
 
 // G) META MIXTA: equipo balanceado (1 de cada rol) vs mono-rol — el meta real.
 console.log('\n[G] Meta mixta (balanceado vs mono-rol, parts5 lvl8):');
-const balanced = team([{ el: 'fuego', role: 'tanque', parts: 5, level: 8 }, { el: 'agua', role: 'peleador', parts: 5, level: 8 }, { el: 'planta', role: 'dps', parts: 5, level: 8 }, { el: 'fuego', role: 'distancia', parts: 5, level: 8 }, { el: 'agua', role: 'soporte', parts: 5, level: 8 }], 'bal');
-for (const r of ROLES) console.log(`  balanceado vs mono-${r.padEnd(10)}: balanceado gana ${pct(duel(balanced, mono('planta', r, 5, 8, 'm' + r), 150).winA)}`);
+const balanced = team([{ el: 'fire', role: 'tank', parts: 5, level: 8 }, { el: 'water', role: 'bruiser', parts: 5, level: 8 }, { el: 'plant', role: 'dps', parts: 5, level: 8 }, { el: 'fire', role: 'ranged', parts: 5, level: 8 }, { el: 'water', role: 'support', parts: 5, level: 8 }], 'bal');
+for (const r of ROLES) console.log(`  balanceado vs mono-${r.padEnd(10)}: balanceado gana ${pct(duel(balanced, mono('plant', r, 5, 8, 'm' + r), 150).winA)}`);
 
 // C) ROLES: round-robin mono-rol (parts5 lvl8, elemento fijo neutro).
 console.log('\n[C] Roles (mono, parts5 lvl8):');
 const winByRole = {};
-for (const ra of ROLES) { let w = 0, n = 0; for (const rb of ROLES) { if (ra === rb) continue; w += duel(mono('fuego', ra, 5, 8, 'A'), mono('fuego', rb, 5, 8, 'B'), 80).winA; n++; } winByRole[ra] = w / n; }
+for (const ra of ROLES) { let w = 0, n = 0; for (const rb of ROLES) { if (ra === rb) continue; w += duel(mono('fire', ra, 5, 8, 'A'), mono('fire', rb, 5, 8, 'B'), 80).winA; n++; } winByRole[ra] = w / n; }
 for (const r of ROLES.sort((a, b) => winByRole[b] - winByRole[a])) console.log(`  ${r.padEnd(10)} win-rate promedio: ${pct(winByRole[r])}`);
 
 // D) RAREZA (partes): k vs k+1, mismo nivel/elemento/rol.
 console.log('\n[D] Rareza (parts k vs k+1, dps lvl8):');
 for (let k = 1; k <= 8; k++) {
-  const r = duel(mono('fuego', 'dps', k, 8, 'L'), mono('fuego', 'dps', k + 1, 8, 'H'), 120);
+  const r = duel(mono('fire', 'dps', k, 8, 'L'), mono('fire', 'dps', k + 1, 8, 'H'), 120);
   console.log(`  parts ${k} (${RARITIES[k - 1].es}) vs parts ${k + 1} (${RARITIES[k].es}): el menor gana ${pct(r.winA)}`);
 }
 
 // E) NIVEL: mismo critter, lvl L vs L+3.
 console.log('\n[E] Nivel (mismo critter, L vs L+3):');
 for (const L of [1, 5, 10, 20]) {
-  const r = duel(mono('fuego', 'dps', 5, L, 'lo'), mono('fuego', 'dps', 5, L + 3, 'hi'), 120);
+  const r = duel(mono('fire', 'dps', 5, L, 'lo'), mono('fire', 'dps', 5, L + 3, 'hi'), 120);
   console.log(`  lvl ${L} vs lvl ${L + 3}: el menor gana ${pct(r.winA)}`);
 }
 
@@ -100,7 +100,7 @@ console.log('\n======================================\n');
 
 // H) PROGRESIÓN: equipo del jugador (5×, rareza 2 = 2 partes) a nivel L vs nodos por anillo.
 console.log('\n[H] Progresión (equipo 5× rareza2 nivel L vs nodo del anillo):');
-const playerTeam = (L) => team(Array.from({ length: 5 }, (_, i) => ({ el: ['fuego', 'agua', 'planta'][i % 3], role: ['peleador', 'tanque', 'dps', 'distancia', 'soporte'][i], parts: 2, level: L })), 'pp');
+const playerTeam = (L) => team(Array.from({ length: 5 }, (_, i) => ({ el: ['fire', 'water', 'plant'][i % 3], role: ['bruiser', 'tank', 'dps', 'ranged', 'support'][i], parts: 2, level: L })), 'pp');
 const ringDiff = (r) => (r - 1) * 2 + 2;   // diff medio del anillo
 for (let ring = 1; ring <= 7; ring++) {
   const d = ringDiff(ring);

@@ -8,6 +8,7 @@ import { ref, watch, onUnmounted } from 'vue';
 import { speed } from '../speed.js';
 import { critterById } from '../game/state.js';
 import { genomeId } from './forge.js';
+import { toRenderGenome } from './legacy.js';
 
 // Versión del render: bumpear (v2→v3…) cuando cambian los parámetros de Blender (swing,
 // encuadre, estilo) para invalidar el caché inmutable sin huérfanos. Debe coincidir con
@@ -28,6 +29,7 @@ async function keyOf (id) {
 
 // Genoma CANÓNICO de una instancia (misma apariencia que el SVG): para que TODA hormiga
 // pueda renderizar, no solo las de fusión (g:...). El seed va saneado al formato del genoma.
+// Sale con las claves que habla el servicio de render, que son las de sus imágenes ya hechas.
 /**
  * @param {Pick<Instance, 'id'> | null | undefined} inst
  * @returns {string}
@@ -35,10 +37,10 @@ async function keyOf (id) {
 export function genomeOf (inst) {
   const id = inst && inst.id;
   if (!id) return '';
-  if (String(id).startsWith('g:')) return id;
+  if (String(id).startsWith('g:')) return toRenderGenome(id);
   const c = critterById(id);
   const seed = String(id).replace(/[^A-Za-z0-9._+-]/g, '').slice(0, 24) || 'x';
-  return genomeId({ ...c, seed });
+  return toRenderGenome(genomeId({ ...c, seed }));
 }
 
 /** @type {Set<string>} */

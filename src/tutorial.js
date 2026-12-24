@@ -64,8 +64,8 @@ const SECTIONS = {
   },
 
   // CAMPAÑA — el mapa de niveles paneable.
-  campana: {
-    storageKey: 'critters.tut.campana',
+  campaign: {
+    storageKey: 'critters.tut.campaign',
     steps: [
       {
         id: 'cmp-map', placement: 'top',
@@ -87,7 +87,7 @@ const SECTIONS = {
       },
       {
         id: 'cmp-team', placement: 'bottom',
-        target: '[data-testid="tab-equipo"]',
+        target: '[data-testid="tab-team"]',
         title: { es: 'Arma tu equipo', en: 'Build your team' },
         text: {
           es: 'Antes de pelear, coloca criaturas en Equipo. Sin equipo no puedes entrar a un nivel.',
@@ -98,8 +98,8 @@ const SECTIONS = {
   },
 
   // EQUIPO — alineaciones 3×3 + banquillo.
-  equipo: {
-    storageKey: 'critters.tut.equipo',
+  team: {
+    storageKey: 'critters.tut.team',
     steps: [
       {
         id: 'tm-bench', placement: 'top',
@@ -132,8 +132,8 @@ const SECTIONS = {
   },
 
   // COLECCIÓN — gacha (invocar) + parrilla de criaturas.
-  coleccion: {
-    storageKey: 'critters.tut.coleccion',
+  collection: {
+    storageKey: 'critters.tut.collection',
     steps: [
       {
         id: 'col-summon', placement: 'bottom',
@@ -226,8 +226,8 @@ const SECTIONS = {
         target: '[data-testid="battle-arena"]',
         title: { es: 'Batalla automática', en: 'Automatic battle' },
         text: {
-          es: 'Es determinista: tus criaturas actúan según rol y objetivos. Tu trabajo fue prepararlas; ahora observa.',
-          en: 'It is deterministic: your critters act by role and target. Your job was to prepare them; now watch.',
+          es: 'Tus criaturas actúan según el rol y los objetivos que elegiste. Tu trabajo fue prepararlas; ahora observa.',
+          en: 'Your critters act on the role and targets you chose. Your job was to prepare them; now watch.',
         },
       },
       {
@@ -269,6 +269,19 @@ const SECTIONS = {
   },
 };
 
+// Las claves de estas secciones iban en español hasta el 2026-12-23. Lo ya visto se pasa a la
+// clave nueva, para no repetirle el tutorial a nadie. Se quita el 2027-12-23.
+for (const [section, old] of [['campaign', 'critters.tut.campana'], ['team', 'critters.tut.equipo'], ['collection', 'critters.tut.coleccion']]) {
+  const { storageKey, steps } = SECTIONS[section];
+  for (const { id } of steps) {
+    try {
+      if (localStorage.getItem(`${old}:seen:${id}`) !== '1') continue;
+      localStorage.setItem(`${storageKey}:seen:${id}`, '1');
+      localStorage.removeItem(`${old}:seen:${id}`);
+    } catch {}   // sin almacenamiento local tampoco hay nada que pasar
+  }
+}
+
 // Instancias perezosas (una por sección). Se crean al primer onView de la sección.
 /** @type {Record<string, import('@dotrino/tutorial').DotrinoTutorial | null>} */
 const instances = Object.create(null);
@@ -298,7 +311,7 @@ function build (name) {
 /**
  * Lanza el tutorial de una sección la primera vez que se entra a su vista.
  * Idempotente: si ya se vio (persistido) o ya se lanzó en esta sesión, no hace nada.
- * @param {string} name  starter|campana|equipo|coleccion|fusion|encounter|battle|detail
+ * @param {string} name  starter|campaign|team|collection|fusion|encounter|battle|detail
  */
 export async function onView (name) {
   if (!SECTIONS[name]) return;

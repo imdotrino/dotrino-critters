@@ -35,63 +35,63 @@ describe('patas = máscara de bits', () => {
 
 describe('fuseKind: tipo por diferencia de partes', () => {
   it('0 diferencias (idénticas, rareza media) → refuerzo', () => {
-    const a = C('a', 'fuego', { thorax: 0, abdomen: 0 });   // 3 partes
-    const b = C('b', 'agua', { thorax: 0, abdomen: 0 });    // misma forma
+    const a = C('a', 'fire', { thorax: 0, abdomen: 0 });   // 3 partes
+    const b = C('b', 'water', { thorax: 0, abdomen: 0 });    // misma forma
     expect(fuseKind(a, b)).toBe('merge');
   });
   it('cada una aporta una parte distinta (swap) → evolución', () => {
-    const a = C('a', 'fuego', { thorax: 0 });   // cabeza+tórax (2)
-    const b = C('b', 'agua', { abdomen: 0 });    // cabeza+abdomen (2)
+    const a = C('a', 'fire', { thorax: 0 });   // cabeza+tórax (2)
+    const b = C('b', 'water', { abdomen: 0 });    // cabeza+abdomen (2)
     expect(fuseKind(a, b)).toBe('evolve');
   });
   it('una CONTIENE a la otra por 1 → devolución', () => {
-    const a = C('a', 'fuego', { abdomen: 0 });            // cabeza+abdomen (2)
-    const b = C('b', 'agua', { abdomen: 0, legs: 1 });    // cabeza+abdomen+pata (3)
+    const a = C('a', 'fire', { abdomen: 0 });            // cabeza+abdomen (2)
+    const b = C('b', 'water', { abdomen: 0, legs: 1 });    // cabeza+abdomen+pata (3)
     expect(fuseKind(a, b)).toBe('degrade');
   });
   it('subconjunto por 2 (cabeza vs cabeza-tórax-pata) → INCOMPATIBLE', () => {
-    const a = C('a', 'fuego', {});                       // solo cabeza (1)
-    const b = C('b', 'agua', { thorax: 0, legs: 1 });    // cabeza+tórax+pata (3)
+    const a = C('a', 'fire', {});                       // solo cabeza (1)
+    const b = C('b', 'water', { thorax: 0, legs: 1 });    // cabeza+tórax+pata (3)
     expect(fuseKind(a, b)).toBe(null);
     expect(canFuse(a, b)).toBe(false);
   });
   it('3+ diferencias → incompatible', () => {
-    const a = C('a', 'fuego', {});                              // cabeza (1)
-    const b = C('b', 'agua', { thorax: 0, abdomen: 0, legs: 1 }); // cabeza+tórax+abd+pata (4)
+    const a = C('a', 'fire', {});                              // cabeza (1)
+    const b = C('b', 'water', { thorax: 0, abdomen: 0, legs: 1 }); // cabeza+tórax+abd+pata (4)
     expect(fuseKind(a, b)).toBe(null);
   });
   it('una araña no fusiona consigo misma', () => {
-    const a = C('a', 'fuego', { thorax: 0 });
+    const a = C('a', 'fire', { thorax: 0 });
     expect(fuseKind(a, a)).toBe(null);
   });
 });
 
 describe('fuse: resultado de partes', () => {
   it('evolución (swap) = UNIÓN de partes (+1 sobre cada una)', () => {
-    const a = C('a', 'fuego', { thorax: 0 });   // 2
-    const b = C('b', 'agua', { abdomen: 0 });   // 2
+    const a = C('a', 'fire', { thorax: 0 });   // 2
+    const b = C('b', 'water', { abdomen: 0 });   // 2
     const r = fuse(a, b);
     expect(partsOf(r.appearance)).toBe(3);      // cabeza+tórax+abdomen
     expect(r.appearance.thorax).toBeGreaterThanOrEqual(0);
     expect(r.appearance.abdomen).toBeGreaterThanOrEqual(0);
   });
   it('devolución (subset por 1) = INTERSECCIÓN (la chica)', () => {
-    const a = C('a', 'fuego', { abdomen: 0 });            // 2
-    const b = C('b', 'agua', { abdomen: 0, legs: 1 });    // 3
+    const a = C('a', 'fire', { abdomen: 0 });            // 2
+    const b = C('b', 'water', { abdomen: 0, legs: 1 });    // 3
     const r = fuse(a, b);
     expect(partsOf(r.appearance)).toBe(2);                // cabeza+abdomen (se pierde la pata)
     expect(r.appearance.legs).toBe(0);
   });
   it('extremo: dos CABEZAS idénticas → +tórax (evolución)', () => {
-    const a = C('a', 'fuego', {}), b = C('b', 'agua', {});   // ambas solo cabeza
+    const a = C('a', 'fire', {}), b = C('b', 'water', {});   // ambas solo cabeza
     expect(fuseKind(a, b)).toBe('evolve');
     const r = fuse(a, b);
     expect(partsOf(r.appearance)).toBe(2);
     expect(r.appearance.thorax).toBe(0);
   });
   it('extremo: dos LEGENDARIAS completas (9) → −tórax (devolución)', () => {
-    const a = C('a', 'fuego', { thorax: 0, abdomen: 0, legs: 63 });
-    const b = C('b', 'agua', { thorax: 0, abdomen: 0, legs: 63 });
+    const a = C('a', 'fire', { thorax: 0, abdomen: 0, legs: 63 });
+    const b = C('b', 'water', { thorax: 0, abdomen: 0, legs: 63 });
     expect(partsOf(a.appearance)).toBe(9);
     expect(fuseKind(a, b)).toBe('degrade');
     const r = fuse(a, b);
@@ -99,7 +99,7 @@ describe('fuse: resultado de partes', () => {
     expect(r.appearance.thorax).toBeLessThan(0);
   });
   it('es determinista', () => {
-    const a = C('a', 'fuego', { thorax: 0 }), b = C('b', 'agua', { abdomen: 0 });
+    const a = C('a', 'fire', { thorax: 0 }), b = C('b', 'water', { abdomen: 0 });
     expect(fuse(a, b)).toEqual(fuse(a, b));
   });
 });
@@ -108,40 +108,40 @@ describe('fuseIngredients: mezcla por niveles FIFO', () => {
   // maxNivel: 1 = solo base · 2 = hasta sub · 3 = hasta sub-sub
   it('empareja el 1º con el 1º; el sobrante queda en su cola (rareza permite sub)', () => {
     // fuego + (fuego, agua): fuego↔fuego = FUEGO2 (sub), agua sobra
-    expect(fuseIngredients('fuego', 'fuego+agua', 2)).toBe('agua+fuego.fuego');
+    expect(fuseIngredients('fire', 'fire+water', 2)).toBe('water+fire.fire');
   });
   it('si la rareza NO permite sub, el emparejamiento se IGNORA (quedan en base)', () => {
-    expect(fuseIngredients('fuego', 'fuego+agua', 1)).toBe('fuego+fuego+agua');
+    expect(fuseIngredients('fire', 'fire+water', 1)).toBe('fire+fire+water');
   });
   it('par de bases DISTINTAS → subelemento (fuego↔agua = Vapor)', () => {
-    expect(fuseIngredients('fuego', 'agua+agua', 2)).toBe('agua+fuego.agua');
+    expect(fuseIngredients('fire', 'water+water', 2)).toBe('water+fire.water');
   });
   it('dos sub iguales → sub-sub si la rareza lo permite', () => {
-    expect(fuseIngredients('fuego.fuego', 'fuego.fuego', 3)).toBe('fuego.fuego.fuego.fuego');
+    expect(fuseIngredients('fire.fire', 'fire.fire', 3)).toBe('fire.fire.fire.fire');
     // si NO lo permite, quedan los dos sub
-    expect(fuseIngredients('fuego.fuego', 'fuego.fuego', 2)).toBe('fuego.fuego+fuego.fuego');
+    expect(fuseIngredients('fire.fire', 'fire.fire', 2)).toBe('fire.fire+fire.fire');
   });
   it('no descarta nada (en evolución/refuerzo) — los componentes siempre sobreviven', () => {
-    const r = fuseIngredients('fuego+planta', 'agua', 1);   // maxNivel 1: nada promueve
-    expect(comps(r).sort()).toEqual(['agua', 'fuego', 'planta']);
+    const r = fuseIngredients('fire+plant', 'water', 1);   // maxNivel 1: nada promueve
+    expect(comps(r).sort()).toEqual(['fire', 'plant', 'water']);
   });
 });
 
 describe('degradeIngredients: la devolución descarta lo que no cabe', () => {
   it('mantiene los ingredientes de nivel ≤ maxNivel y descarta los superiores', () => {
     // un sub-sub (4 bases) no cabe en rareza de maxNivel 2 → se descarta; el sub sí queda
-    expect(degradeIngredients('fuego.fuego.agua.agua', 'fuego.agua', 2)).toBe('fuego.agua');
+    expect(degradeIngredients('fire.fire.water.water', 'fire.water', 2)).toBe('fire.water');
     // a maxNivel 1 (solo base) se descartan sub y sub-sub
-    expect(degradeIngredients('fuego.agua', 'planta', 1)).toBe('planta');
+    expect(degradeIngredients('fire.water', 'plant', 1)).toBe('plant');
   });
 });
 
 describe('nombres/combate aplanan a bases (incluye el ".")', () => {
   it('elementInfo lee las bases sin importar la estructura por niveles', () => {
     // {FUEGO2, agua} y {fuego, fuego, agua} aplanan al mismo multiset → mismo nombre
-    expect(elementInfo('fuego.fuego+agua').es).toBe(elementInfo('fuego+fuego+agua').es);
-    expect(elementInfo('fuego.fuego.fuego.fuego').sub).toBe(false);   // 4 fuegos = puro
-    expect(elementInfo('fuego.fuego.fuego.fuego').es).toBe('Infierno');
-    expect(elementInfo('fuego.agua').sub).toBe(true);                 // un Vapor (sub)
+    expect(elementInfo('fire.fire+water').es).toBe(elementInfo('fire+fire+water').es);
+    expect(elementInfo('fire.fire.fire.fire').sub).toBe(false);   // 4 fuegos = puro
+    expect(elementInfo('fire.fire.fire.fire').es).toBe('Infierno');
+    expect(elementInfo('fire.water').sub).toBe(true);                 // un Vapor (sub)
   });
 });

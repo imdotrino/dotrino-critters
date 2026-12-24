@@ -23,6 +23,7 @@ export function getProxyClient () {
   if (!client) client = getWebSocketProxyClient({ url: WS_URL, requireSealed: true });
   return client;
 }
+/** @returns {string | null} la llave pública con la que nos identificamos, o null si todavía no */
 export function getMyPublickey () { return myPublickey; }
 
 /** @param {WebSocketProxyClient} c */

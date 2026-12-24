@@ -12,74 +12,73 @@
 /** @import { Targets, Text } from '../types.js' */
 /** @typedef {{ es: string, en: string, d: Text }} Info */
 
-export const ROL_KEYS = ['atacante', 'defensa', 'soporte'];
+export const ACTION_ROLE_KEYS = ['attacker', 'defender', 'support'];
 /** @type {Record<string, Info>} */
-export const ROL_INFO = {
-  atacante: { es: 'Atacante', en: 'Attacker', d: { es: 'Avanza y ataca al enemigo.', en: 'Advances and attacks.' } },
-  defensa:  { es: 'Defensa',  en: 'Defense',  d: { es: 'Aguanta; se defiende cuando lo atacan o está herido.', en: 'Holds; defends when attacked or hurt.' } },
-  soporte:  { es: 'Soporte',  en: 'Support',  d: { es: 'Cura/buffa si hay a quién y no lo atacan; si no, ataca.', en: 'Heals/buffs when possible and safe; else attacks.' } },
+export const ACTION_ROLE_INFO = {
+  attacker: { es: 'Atacante', en: 'Attacker', d: { es: 'Avanza y ataca al enemigo.', en: 'Advances and attacks.' } },
+  defender:  { es: 'Defensa',  en: 'Defense',  d: { es: 'Aguanta; se defiende cuando lo atacan o está herido.', en: 'Holds; defends when attacked or hurt.' } },
+  support:  { es: 'Soporte',  en: 'Support',  d: { es: 'Cura/buffa si hay a quién y no lo atacan; si no, ataca.', en: 'Heals/buffs when possible and safe; else attacks.' } },
 };
-// Secuencia FIJA de fallback de cada rol primario (clave→permutación de ROL_KEYS).
+// Secuencia FIJA de fallback de cada rol primario (clave→permutación de ACTION_ROLE_KEYS).
 /** @type {Record<string, string[]>} */
-const ROL_SEQ = {
-  atacante: ['atacante', 'defensa', 'soporte'],
-  defensa:  ['defensa', 'atacante', 'soporte'],
-  soporte:  ['soporte', 'defensa', 'atacante'],
+const ACTION_ROLE_SEQ = {
+  attacker: ['attacker', 'defender', 'support'],
+  defender:  ['defender', 'attacker', 'support'],
+  support:  ['support', 'defender', 'attacker'],
 };
 // Rol de acción por defecto según el role INTERNO de stats.
 /** @param {string | null | undefined} role */
-export function defaultRol (role) {
-  if (role === 'soporte') return 'soporte';
-  if (role === 'tanque') return 'defensa';
-  return 'atacante';
+export function defaultActionRole (role) {
+  if (role === 'support') return 'support';
+  if (role === 'tank') return 'defender';
+  return 'attacker';
 }
 // Expande el rol primario (string) a su secuencia FIJA. Tolera legacy (array → toma el
 // primero), parcial/vacío/desconocido → cae al default por role interno.
 /**
- * @param {unknown} rol
+ * @param {unknown} actionRole
  * @param {string} role
  * @returns {string[]}
  */
-export function normalizeRol (rol, role) {
-  const first = Array.isArray(rol) ? rol[0] : rol;   // legacy: era una permutación; quédate con el primario
-  const key = (typeof first === 'string' && ROL_SEQ[first]) ? first : defaultRol(role);
-  return ROL_SEQ[key].slice();
+export function normalizeActionRole (actionRole, role) {
+  const first = Array.isArray(actionRole) ? actionRole[0] : actionRole;   // legacy: era una permutación; quédate con el primario
+  const key = (typeof first === 'string' && ACTION_ROLE_SEQ[first]) ? first : defaultActionRole(role);
+  return ACTION_ROLE_SEQ[key].slice();
 }
 // Rol primario (string) elegido — para que la UI marque el botón activo.
 /**
- * @param {unknown} rol
+ * @param {unknown} actionRole
  * @param {string | null | undefined} role
  * @returns {string}
  */
-export function rolPrimary (rol, role) {
-  if (Array.isArray(rol)) rol = rol[0];
-  return (typeof rol === 'string' && ROL_SEQ[rol]) ? rol : defaultRol(role);
+export function primaryActionRole (actionRole, role) {
+  if (Array.isArray(actionRole)) actionRole = actionRole[0];
+  return (typeof actionRole === 'string' && ACTION_ROLE_SEQ[actionRole]) ? actionRole : defaultActionRole(role);
 }
 
-export const POLICIES = ['agresiva', 'defensiva'];
+export const POLICIES = ['aggressive', 'defensive'];
 /** @type {Record<string, Info>} */
 export const POLICY_INFO = {
-  agresiva:  { es: 'Agresiva',  en: 'Aggressive', d: { es: 'Avanza, flanquea y ataca al enemigo.', en: 'Advances, flanks and attacks.' } },
-  defensiva: { es: 'Defensiva', en: 'Defensive',  d: { es: 'Aguanta su posición; solo ataca lo que entra en rango.', en: 'Holds position; only attacks what comes in range.' } },
-  // (legacy) 'guardian'/'cazador' se tratan como 'agresiva' en el motor.
+  aggressive:  { es: 'Agresiva',  en: 'Aggressive', d: { es: 'Avanza, flanquea y ataca al enemigo.', en: 'Advances, flanks and attacks.' } },
+  defensive: { es: 'Defensiva', en: 'Defensive',  d: { es: 'Aguanta su posición; solo ataca lo que entra en rango.', en: 'Holds position; only attacks what comes in range.' } },
 };
 // Por defecto TODAS avanzan/flanquean; la defensiva es opt-in del jugador.
 /** @param {string} role */
-export function defaultPolicy (role) { return 'agresiva'; }
+export function defaultPolicy (role) { return 'aggressive'; }
 
 // Criterios de objetivo (la prioridad es una permutación de TODOS estos):
 //  - filtros por rol/tipo (pueden quedar vacíos → se cae al siguiente):
-//      soporte (sanadores/buffers), rango (enemigos a distancia)
+//      support (sanadores/buffers), ranged (enemigos a distancia)
 //  - selectores que SIEMPRE resuelven (terminan la cadena):
-//      debil (menos vida), fuerte (más poder), cercano (más cerca)
-export const TARGET_KEYS = ['soporte', 'rango', 'debil', 'fuerte', 'cercano'];
+//      weakest (menos vida), strongest (más poder), nearest (más cerca)
+export const TARGET_KEYS = ['support', 'ranged', 'weakest', 'strongest', 'nearest'];
 /** @type {Record<string, Info>} */
 export const TARGET_INFO = {
-  soporte: { es: 'Soporte',     en: 'Support',   d: { es: 'Sanadores y buffs primero.', en: 'Healers/buffers first.' } },
-  rango:   { es: 'A distancia', en: 'Ranged',    d: { es: 'Enemigos a distancia primero.', en: 'Ranged enemies first.' } },
-  debil:   { es: 'Más débil',   en: 'Weakest',   d: { es: 'El de menos vida (rematar).', en: 'Lowest-HP enemy (finish off).' } },
-  fuerte:  { es: 'Más fuerte',  en: 'Strongest', d: { es: 'El de más poder (vida+ataque).', en: 'Highest-power enemy.' } },
-  cercano: { es: 'Más cercano', en: 'Nearest',   d: { es: 'El enemigo más cercano.', en: 'Nearest enemy.' } },
+  support: { es: 'Soporte',     en: 'Support',   d: { es: 'Sanadores y buffs primero.', en: 'Healers/buffers first.' } },
+  ranged:   { es: 'A distancia', en: 'Ranged',    d: { es: 'Enemigos a distancia primero.', en: 'Ranged enemies first.' } },
+  weakest:   { es: 'Más débil',   en: 'Weakest',   d: { es: 'El de menos vida (rematar).', en: 'Lowest-HP enemy (finish off).' } },
+  strongest:  { es: 'Más fuerte',  en: 'Strongest', d: { es: 'El de más poder (vida+ataque).', en: 'Highest-power enemy.' } },
+  nearest: { es: 'Más cercano', en: 'Nearest',   d: { es: 'El enemigo más cercano.', en: 'Nearest enemy.' } },
 };
 
 /**
@@ -87,11 +86,11 @@ export const TARGET_INFO = {
  * @returns {string[]}
  */
 export function defaultTarget (role) {
-  if (role === 'dps') return ['debil', 'cercano', 'fuerte', 'rango', 'soporte'];
-  if (role === 'distancia') return ['soporte', 'rango', 'debil', 'cercano', 'fuerte'];
-  if (role === 'control') return ['soporte', 'rango', 'debil', 'cercano', 'fuerte'];
-  if (role === 'soporte') return ['cercano', 'debil', 'fuerte', 'rango', 'soporte'];
-  return ['cercano', 'fuerte', 'debil', 'rango', 'soporte'];   // tanque / peleador
+  if (role === 'dps') return ['weakest', 'nearest', 'strongest', 'ranged', 'support'];
+  if (role === 'ranged') return ['support', 'ranged', 'weakest', 'nearest', 'strongest'];
+  if (role === 'control') return ['support', 'ranged', 'weakest', 'nearest', 'strongest'];
+  if (role === 'support') return ['nearest', 'weakest', 'strongest', 'ranged', 'support'];
+  return ['nearest', 'strongest', 'weakest', 'ranged', 'support'];   // tanque / peleador
 }
 
 // Devuelve SIEMPRE una permutación completa y válida de TARGET_KEYS:
@@ -121,28 +120,29 @@ function normPerm (target, base, keys = TARGET_KEYS) {
 }
 
 // Criterios de objetivo del SOPORTE: sobre los ALIADOS (a quién ayudar), no enemigos.
-export const ALLY_KEYS = ['herido', 'vida', 'frente', 'mismo'];
+export const ALLY_KEYS = ['wounded', 'lowestHp', 'frontline', 'self'];
 /** @type {Record<string, Info>} */
 export const ALLY_INFO = {
-  herido: { es: 'Más herido (%)', en: 'Most wounded (%)', d: { es: 'El aliado con menor % de vida.', en: 'Ally with lowest HP %.' } },
-  vida:   { es: 'Menos vida',     en: 'Lowest HP',        d: { es: 'El aliado con menos vida absoluta.', en: 'Ally with lowest raw HP.' } },
-  frente: { es: 'Del frente',     en: 'Frontline',        d: { es: 'El aliado más adelantado (recibe el daño).', en: 'Most advanced ally (takes the hits).' } },
-  mismo:  { es: 'Sí mismo',       en: 'Self',             d: { es: 'Se cura/buffa a sí mismo.', en: 'Heals/buffs itself.' } },
+  wounded: { es: 'Más herido (%)', en: 'Most wounded (%)', d: { es: 'El aliado con menor % de vida.', en: 'Ally with lowest HP %.' } },
+  lowestHp:   { es: 'Menos vida',     en: 'Lowest HP',        d: { es: 'El aliado con menos vida absoluta.', en: 'Ally with lowest raw HP.' } },
+  frontline: { es: 'Del frente',     en: 'Frontline',        d: { es: 'El aliado más adelantado (recibe el daño).', en: 'Most advanced ally (takes the hits).' } },
+  self:  { es: 'Sí mismo',       en: 'Self',             d: { es: 'Se cura/buffa a sí mismo.', en: 'Heals/buffs itself.' } },
 };
-export const defaultAlly = () => ['herido', 'vida', 'frente', 'mismo'];
+/** @returns {string[]} a quién ayuda el soporte, en orden */
+export const defaultAlly = () => ['wounded', 'lowestHp', 'frontline', 'self'];
 
 // OBJETIVO con NOMBRE (adjetivo): el jugador elige UNO; cada adjetivo mapea a una
 // SECUENCIA FIJA de criterios de enemigo (nada de ordenar). `seq` es la prioridad: el
 // critter ataca al primero de la lista con candidato válido. Aplica a los roles que
 // atacan ENEMIGOS (atacante/defensa); el soporte usa siempre su prioridad de ALIADOS.
-export const OBJ_KEYS = ['rematador', 'oportunista', 'cazador', 'verdugo', 'certero'];
+export const OBJ_KEYS = ['finisher', 'opportunist', 'hunter', 'executioner', 'marksman'];
 /** @type {Record<string, Info & { seq: string[] }>} */
 export const OBJ_INFO = {
-  rematador:   { es: 'Rematador',   en: 'Finisher',     d: { es: 'Va por el más débil para rematar.', en: 'Goes for the weakest to finish it off.' }, seq: ['debil', 'cercano', 'fuerte', 'rango', 'soporte'] },
-  oportunista: { es: 'Oportunista', en: 'Opportunist',  d: { es: 'Golpea al enemigo más cercano.', en: 'Hits the nearest enemy.' }, seq: ['cercano', 'debil', 'fuerte', 'rango', 'soporte'] },
-  cazador:     { es: 'Cazador',     en: 'Hunter',       d: { es: 'Caza al más fuerte (más poder).', en: 'Hunts the strongest (most power).' }, seq: ['fuerte', 'cercano', 'debil', 'rango', 'soporte'] },
-  verdugo:     { es: 'Verdugo',     en: 'Executioner',  d: { es: 'Va primero por sanadores y soportes.', en: 'Targets healers/support first.' }, seq: ['soporte', 'rango', 'debil', 'cercano', 'fuerte'] },
-  certero:     { es: 'Certero',     en: 'Marksman',     d: { es: 'Prioriza a los enemigos a distancia.', en: 'Prioritizes ranged enemies.' }, seq: ['rango', 'soporte', 'debil', 'cercano', 'fuerte'] },
+  finisher:   { es: 'Rematador',   en: 'Finisher',     d: { es: 'Va por el más débil para rematar.', en: 'Goes for the weakest to finish it off.' }, seq: ['weakest', 'nearest', 'strongest', 'ranged', 'support'] },
+  opportunist: { es: 'Oportunista', en: 'Opportunist',  d: { es: 'Golpea al enemigo más cercano.', en: 'Hits the nearest enemy.' }, seq: ['nearest', 'weakest', 'strongest', 'ranged', 'support'] },
+  hunter:     { es: 'Cazador',     en: 'Hunter',       d: { es: 'Caza al más fuerte (más poder).', en: 'Hunts the strongest (most power).' }, seq: ['strongest', 'nearest', 'weakest', 'ranged', 'support'] },
+  executioner:     { es: 'Verdugo',     en: 'Executioner',  d: { es: 'Va primero por sanadores y soportes.', en: 'Targets healers/support first.' }, seq: ['support', 'ranged', 'weakest', 'nearest', 'strongest'] },
+  marksman:     { es: 'Certero',     en: 'Marksman',     d: { es: 'Prioriza a los enemigos a distancia.', en: 'Prioritizes ranged enemies.' }, seq: ['ranged', 'support', 'weakest', 'nearest', 'strongest'] },
 };
 // Secuencia FIJA de criterios de un adjetivo (clave→[criterios]). Default si no existe.
 /**
@@ -155,9 +155,9 @@ export function objSeq (key) {
 // Adjetivo por defecto según el role INTERNO de stats.
 /** @param {string | null} [role] */
 export function defaultObj (role) {
-  if (role === 'dps') return 'rematador';
-  if (role === 'distancia' || role === 'control') return 'certero';
-  return 'oportunista';   // tanque / peleador / soporte / desconocido
+  if (role === 'dps') return 'finisher';
+  if (role === 'ranged' || role === 'control') return 'marksman';
+  return 'opportunist';   // tanque / peleador / soporte / desconocido
 }
 // Adjetivo elegido (string) — para que la UI marque el botón activo. Tolera legacy.
 /**
@@ -169,7 +169,7 @@ export function objPrimary (target, role) {
   if (typeof target === 'string' && OBJ_INFO[target]) return target;
   return defaultObj(role);
 }
-// PRIORIDAD de objetivo POR ROL. atacante/defensa = ENEMIGOS; soporte = ALIADOS (ayuda).
+// PRIORIDAD de objetivo POR ROL. attacker/defender = ENEMIGOS; support = ALIADOS (ayuda).
 // Construido desde el ADJETIVO elegido (string). Tolera legacy: string adjetivo, o el
 // viejo objeto/array de permutaciones por rol (normalizado por compat).
 /**
@@ -181,16 +181,16 @@ export function normalizeTargets (target, role) {
   // Adjetivo nuevo (string con nombre conocido) → secuencia FIJA para los dos roles que atacan.
   if (typeof target === 'string') {
     const seq = OBJ_INFO[target] ? objSeq(target) : objSeq(defaultObj(role));
-    return { atacante: seq.slice(), defensa: seq.slice(), soporte: defaultAlly() };
+    return { attacker: seq.slice(), defender: seq.slice(), support: defaultAlly() };
   }
-  // Legacy: array (una sola lista) u objeto { atacante, defensa, soporte } de permutaciones.
+  // Legacy: array (una sola lista) u objeto { attacker, defender, support } de permutaciones.
   const legacy = Array.isArray(target) ? target : null;
   const def = objSeq(defaultObj(role));
   // El objeto viejo de permutaciones por rol: cada lista se valida en `normPerm`.
-  const byRole = /** @type {{ atacante?: unknown, defensa?: unknown, soporte?: unknown } | null | undefined} */ (target);
+  const byRole = /** @type {{ attacker?: unknown, defender?: unknown, support?: unknown } | null | undefined} */ (target);
   return {
-    atacante: normPerm(legacy || (byRole && byRole.atacante), def),
-    defensa: normPerm(legacy || (byRole && byRole.defensa), def),
-    soporte: normPerm(byRole && byRole.soporte, defaultAlly(), ALLY_KEYS),
+    attacker: normPerm(legacy || (byRole && byRole.attacker), def),
+    defender: normPerm(legacy || (byRole && byRole.defender), def),
+    support: normPerm(byRole && byRole.support, defaultAlly(), ALLY_KEYS),
   };
 }

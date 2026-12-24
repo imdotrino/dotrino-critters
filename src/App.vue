@@ -24,7 +24,7 @@ import StarterView from './components/StarterView.vue';
 
 const needsStarter = computed(() => game.ready && game.collection.length === 0);
 
-const tab = ref('campana');
+const tab = ref('campaign');
 // Navegación por pestañas como capas de nav: cambiar de tab deja un registro, así
 // el back/chevron vuelve al tab anterior; a dotrino.com solo se sale desde el home
 // (campaña) cuando ya no hay registros que deshacer.
@@ -115,12 +115,12 @@ let battleNav = null;
 function closeBattleUI () {
   const cap = battle.value && battle.value.captured;
   battle.value = null; battleNav = null;
-  if (cap) showToast('✨ ' + t('capturaste'));
+  if (cap) showToast('✨ ' + t('captured'));
 }
 /** @param {string} n */
 function fight (n) {
   const r = fightCampaign(n);
-  if (r.error === 'noteam') { showToast(t('equipoVacio')); return; }
+  if (r.error === 'noteam') { showToast(t('teamEmpty')); return; }
   // Otro error (nodo bloqueado o inexistente) dejaba la batalla con `{ error }` y una
   // pantalla rota. No se pelea, y queda dicho.
   if (r.error !== undefined) { console.warn('[critters] cannot fight:', r.error); return; }
@@ -139,7 +139,7 @@ const encounter = ref(/** @type {string | null} */ (null));
 function onFightRequest (n) { encounter.value = n; }
 // Nodo bloqueado por GATE de terreno: toast con las estrellas que faltan (no abre el encuentro).
 /** @param {{ need: number, have: number }} g */
-function onGated ({ need, have }) { showToast(t('gateFaltan').replace('{n}', String(Math.max(0, need - have)))); }
+function onGated ({ need, have }) { showToast(t('starsMissing').replace('{n}', String(Math.max(0, need - have)))); }
 function onEncounterClose () { encounter.value = null; }
 function startEncounter () { const id = encounter.value; encounter.value = null; if (id) fight(id); }
 
@@ -156,8 +156,8 @@ watch(() => ui.detailUid, (v) => { if (v && !detailNav) detailNav = nav.open(() 
 // persistido por la librería). Declarados al final: dependen de refs de arriba.
 // Pantalla inicial (elegir criatura).
 watch(needsStarter, (need) => { if (need) tutorialView('starter'); }, { immediate: true });
-// Pestañas: el valor de `tab` coincide con la clave de sección (campana/equipo/
-// coleccion/fusion). Dispara al montar (campaña) y en cada cambio, con el juego
+// Pestañas: el valor de `tab` coincide con la clave de sección (campaign/team/
+// collection/fusion). Dispara al montar (campaña) y en cada cambio, con el juego
 // listo y fuera de la pantalla inicial.
 watch(
   [tab, () => game.ready, needsStarter],
@@ -196,22 +196,22 @@ watch(() => ui.detailUid, (v) => { if (v) tutorialView('detail'); });
         <span class="frag">🔹 {{ game.wallet.frags }}</span>
       </div>
       <button class="tb-btn" @click="toggleSfx" title="sonido" data-testid="sound-btn">{{ sfxMuted ? '🔇' : '🔊' }}</button>
-      <button class="tb-btn danger" :title="t('borrarTitulo')" @click="showReset = true" data-testid="reset-btn">🗑</button>
+      <button class="tb-btn danger" :title="t('eraseTitle')" @click="showReset = true" data-testid="reset-btn">🗑</button>
       <dotrino-install class="cc-install" :lang="i18n.lang" data-testid="install-btn"></dotrino-install>
     </div>
   </dotrino-topbar>
 
   <nav class="tabs">
-    <button :class="{ on: tab === 'campana' }" @click="goTab('campana')" data-testid="tab-campana">{{ t('campana') }}</button>
-    <button :class="{ on: tab === 'equipo' }" @click="goTab('equipo')" data-testid="tab-equipo">{{ t('equipo') }}</button>
-    <button :class="{ on: tab === 'coleccion' }" @click="goTab('coleccion')" data-testid="tab-coleccion">{{ t('coleccion') }}</button>
+    <button :class="{ on: tab === 'campaign' }" @click="goTab('campaign')" data-testid="tab-campaign">{{ t('campaign') }}</button>
+    <button :class="{ on: tab === 'team' }" @click="goTab('team')" data-testid="tab-team">{{ t('team') }}</button>
+    <button :class="{ on: tab === 'collection' }" @click="goTab('collection')" data-testid="tab-collection">{{ t('collection') }}</button>
     <button :class="{ on: tab === 'fusion' }" @click="goTab('fusion')" data-testid="tab-fusion">{{ t('fusion') }}</button>
   </nav>
 
   <main class="view" v-if="game.ready">
-    <CampaignView v-if="tab === 'campana'" @fight="onFightRequest" @gated="onGated" />
-    <TeamView v-else-if="tab === 'equipo'" />
-    <CollectionView v-else-if="tab === 'coleccion'" />
+    <CampaignView v-if="tab === 'campaign'" @fight="onFightRequest" @gated="onGated" />
+    <TeamView v-else-if="tab === 'team'" />
+    <CollectionView v-else-if="tab === 'collection'" />
     <FusionView v-else-if="tab === 'fusion'" />
   </main>
   <main class="view center" v-else><p class="hint">…</p></main>
@@ -226,11 +226,11 @@ watch(() => ui.detailUid, (v) => { if (v) tutorialView('detail'); });
 
   <div v-if="showReset" class="overlay" @click.self="showReset = false">
     <div class="warn-card">
-      <h2>⚠️ {{ t('borrarTitulo') }}</h2>
-      <p class="hint">{{ t('borrarWarn') }}</p>
+      <h2>⚠️ {{ t('eraseTitle') }}</h2>
+      <p class="hint">{{ t('eraseWarn') }}</p>
       <div class="row-btns">
-        <button class="btn sec" @click="showReset = false">{{ t('cancelar') }}</button>
-        <button class="btn danger" @click="resetGame()">{{ t('borrar') }}</button>
+        <button class="btn sec" @click="showReset = false">{{ t('cancel') }}</button>
+        <button class="btn danger" @click="resetGame()">{{ t('eraseAll') }}</button>
       </div>
     </div>
   </div>

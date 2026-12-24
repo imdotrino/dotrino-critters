@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { game, instanceByUid, critterById, displayName } from '../game/state.js';
 import { fusePreview, fuseCritters, isCompatibleFuse, fuseKindOf } from '../game/actions.js';
 import { openCritter } from '../ui.js';
-import { elementInfo, ELEMENT_INFO, comps } from '../critter/types.js';
+import { elementInfo, ingredientsOf } from '../critter/types.js';
 import { RARITY_BY_KEY, statsAtLevel } from '../critter/forge.js';
 import { critterSvg } from '../critter/svg.js';
 import { t, loc } from '../i18n.js';
@@ -16,12 +16,7 @@ const svgFor = (inst) => inst ? critterSvg(critterById(inst.id), 58) : '';
 const nameOf = (inst) => inst ? displayName(inst, critterById(inst.id)) : '';
 // Ingredientes (bases con multiplicidad) de un descriptor → [{key,n,info}].
 /** @param {Critter | null} critter */
-const ingOf = (critter) => {
-  if (!critter) return [];
-  /** @type {Record<string, number>} */
-  const counts = {}; for (const k of comps(critter.element)) if (ELEMENT_INFO[k]) counts[k] = (counts[k] || 0) + 1;
-  return ['fuego', 'agua', 'planta'].filter(b => counts[b]).map(b => ({ key: b, n: counts[b], info: ELEMENT_INFO[b] }));
-};
+const ingOf = (critter) => critter ? ingredientsOf(critter.element) : [];
 /** @param {Instance | null} inst */
 const critOf = (inst) => inst ? critterById(inst.id) : null;
 
@@ -108,12 +103,12 @@ function doFuse () {
       <div><b :style="{ color: prevEl.color }">{{ preview.name }}</b>
         <span class="dot">·</span> {{ loc(prevEl) }}
         <span class="dot">·</span> <span :style="{ color: prevRar.color }">{{ loc(prevRar) }}</span></div>
-      <div class="fnote" :class="kind === 'degrade' ? 'weak' : 'ok'">{{ kind === 'degrade' ? '⬇ ' + t('devolucionaNota') : kind === 'merge' ? '✦ ' + t('reforzarNota') : '✦ ' + t('evolucionaNota') }}</div>
+      <div class="fnote" :class="kind === 'degrade' ? 'weak' : 'ok'">{{ kind === 'degrade' ? '⬇ ' + t('devolveNote') : kind === 'merge' ? '✦ ' + t('reinforceNote') : '✦ ' + t('evolveNote') }}</div>
     </div>
 
     <div class="row-btns" v-if="selA || selB">
-      <button class="btn sec" @click="reset">{{ t('cancelar') }}</button>
-      <button class="btn" :class="{ sec: kind === 'degrade' }" :disabled="!preview" @click="doFuse">{{ kind === 'degrade' ? '⬇ ' + t('devolucionar') : kind === 'merge' ? '✦ ' + t('reforzar') : '✦ ' + t('evolucionar') }}</button>
+      <button class="btn sec" @click="reset">{{ t('cancel') }}</button>
+      <button class="btn" :class="{ sec: kind === 'degrade' }" :disabled="!preview" @click="doFuse">{{ kind === 'degrade' ? '⬇ ' + t('devolve') : kind === 'merge' ? '✦ ' + t('reinforce') : '✦ ' + t('evolve') }}</button>
     </div>
 
     <div class="fsub" v-if="subLabel">{{ subLabel }}</div>
